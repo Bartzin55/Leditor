@@ -1,0 +1,20 @@
+.editor-surface, textview.editor-surface text { background-color: #ffffff; color: #202020; }
+textview.editor-surface border.left { background-color: #f3f3f3; border-color: #cccccc; }
+.tab-bar, .footer { background-color: #eeeeee; color: #202020; }
+.terminal-tabs > header { background: #eeeeee; }
+.explorer { background: #f3f3f3; border-color: #cccccc; }
+.explorer-row:hover, .explorer-row:focus, .explorer-row.selected { background: #d8e6f3; }
+window.popup-surface { background: #ffffff; color: #202020; }
+.footer .pending, .dirty-dot { color: #866400; }
+.unsupported-title { color: #b80000; }
+
+
+.search-bar { background: #eeeeee; }
+.search-success { color: #176b24; }
+.search-error { color: #b00020; }
+.search-replaced { color: #745000; }
+.main-toolbar { background: #eeeeee; border-color: #cccccc; }
+.main-toolbar button { color: #1673ad; }
+.markdown-preview { color: #202020; }
+.markdown-preview link { color: #166ca8; }
+.markdown-code, .markdown-table, .markdown-cell { border-color: #cccccc; }

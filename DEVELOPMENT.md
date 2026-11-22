@@ -1,5 +1,27 @@
-# Development Notes — Leditor 1.9.2-alpha
+# Development Notes — Leditor 1.10.0-alpha
 
+
+## 1.10.0-alpha integration
+
+- `src/ui/terminal_panel.rs` owns the vertical GTK split and notebook. The
+  document, Find/Replace and Go to Line occupy the top child. Hiding the
+  notebook preserves each terminal and its scrollback. The toolbar, menu and
+  keybindings feed the same window actions. Terminal keystrokes reach the PTY
+  while its drawing area has focus.
+- `src/terminal/session.rs` opens one PTY/ConPTY per tab via `portable-pty`.
+  It starts the user's interactive shell in the chosen directory. On Linux the
+  shell comes from `SHELL` or the account database. On Windows it comes from
+  `ComSpec`, usually `cmd.exe`. Windows Terminal profile preferences are
+  specific to that separate application. The Linux private-runtime launcher
+  preserves the host library and desktop lookup paths for child shells.
+- `src/terminal.rs` connects keyboard input, PTY resize and the `vt100` screen
+  (4,000 lines of scrollback). Dedicated threads move bytes to and from the PTY.
+  GTK processes output in bounded batches. `src/terminal/render.rs` draws
+  cells with PangoCairo, including indexed/RGB colors, wide glyphs and font fallback.
+- Linux checks the foreground process group, shell children and shell executable.
+  Windows tracks processes in a per-tab Job Object that closes with the tab.
+  A command running entirely inside the shell process can be indistinguishable
+  from an idle prompt. Detached programs outside the session have independent lifetimes.
 
 ## 1.9.2-alpha integration
 

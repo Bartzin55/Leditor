@@ -1,4 +1,43 @@
-# Validation — Leditor 1.9.2-alpha
+# Validation — Leditor 1.10.0-alpha
+
+2026-11-22. Based on 1.9.2-alpha, commit
+`5f8f2b6342a9f4e38d95175faa766bc8c7263bd6`. Linux x86_64, Rust 1.100.0,
+GTK 4.24.1, GtkSourceView 5.18.0. Graphical checks ran with Xvfb, X11,
+Openbox and xdotool.
+
+| Check | Result |
+| --- | --- |
+| `cargo fmt --all -- --check`, `cargo check --locked --all-targets`, `cargo build --locked` | Passed on Linux (development build) |
+| `cargo test --locked`, default parallel runner | 43 passed, 0 failed, 14 optional tests skipped |
+| `integrated_terminal_sessions` and `find_replace_focus_and_minimap`, run separately | Both passed |
+| Python bootstrap/installer suite | 21 passed with simulated installations |
+| Windows GNU target Rust type check | Passed. Used the Windows Rust standard library and resource compiler, with host pkg-config metadata for GTK dependencies. |
+| `bash -n install.sh` and `git diff --check` | Passed |
+
+The terminal integration test launches real interactive Bash sessions. It checks
+the home directory, a project path containing spaces, loading `.bashrc`, multiple
+tabs, the busy indicator, preserving output and completing a job while hidden,
+resizing the panel, search and go-to-line, interrupting with Ctrl+C, cancelling
+a close and confirming that the foreground job exits after an accepted close.
+The last shell exiting hides the panel. A separate unit test checks cursor
+position replies after a wide Unicode character and true-color ANSI output.
+
+To repeat the graphical cases from a running X11 desktop with a window manager:
+
+```sh
+cargo test --locked --bin leditor integrated_terminal_sessions -- --ignored
+cargo test --locked --bin leditor find_replace_focus_and_minimap -- --ignored
+```
+
+The Find/Replace regression passed with GTK allocation warnings at small window
+sizes and a non-finite adjustment diagnostic in the minimap path. The terminal
+regression and default suite completed without those diagnostics. Windows
+execution/linking, Wayland, the release build and a clean-machine installation
+were not exercised for this version. Terminal icons require the corresponding
+font glyphs. The activity indicator detects operating-system processes. Shell
+built-ins executing inside the shell itself may leave the indicator off.
+
+## Previous validation — Leditor 1.9.2-alpha
 
 Linux/X11 basic checks passed with GTK 4.24.1: Cargo compilation of all targets,
 formatting, the file safety/UI test, and the targeted native mouse/keyboard

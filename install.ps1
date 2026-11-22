@@ -1,4 +1,4 @@
-# Leditor 1.9.2-alpha: GTK 4.12+, GtkSourceView 5, libsoup 3 and GLib TLS support.
+# Leditor 1.10.0-alpha: GTK 4.12+, PangoCairo, GtkSourceView 5, libsoup 3 and GLib TLS support.
 #Requires -Version 5.1
 [CmdletBinding()]
 param([ValidateSet('user','system')][string]$Scope, [string]$Source, [string]$Ref = 'main')
@@ -43,6 +43,9 @@ function Remove-TemporaryBuildFiles([string]$Directory) {
 if ([Environment]::OSVersion.Platform -ne 'Win32NT' -or $env:PROCESSOR_ARCHITECTURE -ne 'AMD64') {
     throw 'Supported: Windows 10/11 x64, running 64-bit PowerShell.'
 }
+if ([Environment]::OSVersion.Version.Build -lt 17763) {
+    throw 'Integrated terminals require Windows 10 version 1809 or newer (ConPTY).'
+}
 $windowsTar = Get-WindowsTar
 if (!$Scope) { $Scope = if ((Read-Host 'Install for [1] current user (default) or [2] all users') -eq '2') {'system'} else {'user'} }
 $isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
@@ -83,7 +86,10 @@ try {
             if ($LASTEXITCODE -eq 0 -and $rustVersion -match 'rustc (\d+\.\d+\.\d+)') {
                 if ([version]$Matches[1] -ge [version]'1.89.0') {
                     & "$candidate\ucrt64\bin\pkg-config.exe" --atleast-version=4.12 gtk4
-                    if ($LASTEXITCODE -eq 0) { $msys = $candidate; break }
+                    if ($LASTEXITCODE -eq 0) {
+                        & "$candidate\ucrt64\bin\pkg-config.exe" --exists pangocairo
+                        if ($LASTEXITCODE -eq 0) { $msys = $candidate; break }
+                    }
                 }
             }
         }
@@ -98,7 +104,7 @@ try {
         # Complete system upgrades before installing packages; never leave a partial upgrade.
         Invoke-Checked "$msys\usr\bin\bash.exe" @('-lc', 'pacman -Syu --noconfirm')
         Invoke-Checked "$msys\usr\bin\bash.exe" @('-lc', 'pacman -Syu --noconfirm')
-        Invoke-Checked "$msys\usr\bin\bash.exe" @('-lc', 'pacman -S --needed --noconfirm git mingw-w64-ucrt-x86_64-rust mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-gtk4 mingw-w64-ucrt-x86_64-gtksourceview5 mingw-w64-ucrt-x86_64-libsoup3 mingw-w64-ucrt-x86_64-glib-networking mingw-w64-ucrt-x86_64-ca-certificates mingw-w64-ucrt-x86_64-pkgconf mingw-w64-ucrt-x86_64-python')
+        Invoke-Checked "$msys\usr\bin\bash.exe" @('-lc', 'pacman -S --needed --noconfirm git mingw-w64-ucrt-x86_64-rust mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-gtk4 mingw-w64-ucrt-x86_64-pango mingw-w64-ucrt-x86_64-gtksourceview5 mingw-w64-ucrt-x86_64-libsoup3 mingw-w64-ucrt-x86_64-glib-networking mingw-w64-ucrt-x86_64-ca-certificates mingw-w64-ucrt-x86_64-pkgconf mingw-w64-ucrt-x86_64-python')
     }
     $ucrt = Join-Path $msys 'ucrt64'
     $env:PATH = "$ucrt\bin;$msys\usr\bin;$oldPath"

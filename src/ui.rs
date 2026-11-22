@@ -26,6 +26,7 @@ mod search;
 mod syntax;
 #[path = "ui/tab_actions.rs"]
 mod tab_actions;
+mod terminal_panel;
 mod theme;
 use std::{
     cell::{Cell, RefCell},
@@ -45,6 +46,7 @@ enum Intent {
     Operation(Operation),
 }
 struct Editor {
+    terminal: terminal_panel::Panel,
     only_view: Cell<bool>,
     internet_disabled: Cell<bool>,
     toolbar: gtk::Box,
@@ -164,6 +166,13 @@ fn create(application: &gtk::Application) -> Rc<Editor> {
     view_button.add_css_class("flat");
     view_button.set_action_name(Some("win.only-view"));
     toolbar.append(&view_button);
+    let terminal_button = gtk::ToggleButton::builder()
+        .icon_name("utilities-terminal-symbolic")
+        .build();
+    terminal_button.add_css_class("flat");
+    terminal_button.set_action_name(Some("win.terminal-show"));
+    terminal_button.set_tooltip_text(Some(&strings.text("terminal-show")));
+    toolbar.append(&terminal_button);
     root.append(&toolbar);
     let explorer = Explorer::new();
     let editor_area = gtk::Box::new(gtk::Orientation::Vertical, 0);
@@ -188,7 +197,8 @@ fn create(application: &gtk::Application) -> Rc<Editor> {
     editor_area.append(&stack);
     let paned = gtk::Paned::new(gtk::Orientation::Horizontal);
     paned.set_start_child(Some(&explorer.panel));
-    paned.set_end_child(Some(&editor_area));
+    let terminal = terminal_panel::Panel::new(&editor_area);
+    paned.set_end_child(Some(&terminal.split));
     paned.set_resize_start_child(false);
     paned.set_shrink_start_child(false);
     paned.set_position(250);
@@ -219,6 +229,7 @@ fn create(application: &gtk::Application) -> Rc<Editor> {
     root.append(&notice);
     window.set_child(Some(&root));
     let editor = Rc::new(Editor {
+        terminal,
         only_view: Cell::new(false),
         internet_disabled: Cell::new(false),
         toolbar,
@@ -339,6 +350,7 @@ fn create(application: &gtk::Application) -> Rc<Editor> {
             window.disconnect(handler);
         }
     });
+    editor.setup_terminal();
     editor.setup_search();
     editor.setup_goto();
     editor.setup_focus(&root);
@@ -380,6 +392,9 @@ impl Editor {
                 self.refresh();
                 self.save_settings();
             }
+            "terminal-new" => self.terminal_new(),
+            "terminal-close" => self.terminal_close(),
+            "terminal-show" => self.terminal_toggle(),
             "rename-active" => {
                 if self.pointer_over_explorer() {
                     let path = self.explorer.selected.borrow().clone();
@@ -708,6 +723,7 @@ impl Editor {
                 "line-numbers" | "show-explorer" if self.focus_mode.get() => false,
                 "restore-session" => self.autosave.get(),
                 "close" => current.is_some(),
+                "terminal-close" => self.terminal.book.is_visible(),
                 "next-tab" | "previous-tab" => self.tabs.borrow().len() > 1,
                 "cut" | "copy" | "paste" if self.explorer.focused.get() => {
                     self.explorer.selected.borrow().is_some()
@@ -821,6 +837,15 @@ impl Editor {
                 }
             }
             Intent::Quit => {
+                if self.terminal.busy()
+                    && self
+                        .confirm_terminal()
+                        .choose_future(Some(&self.window))
+                        .await
+                        != Ok(1)
+                {
+                    return;
+                }
                 if self.restore.get() {
                     // Flush pending named-file edits before saving the final session.
                     // Untitled documents and write failures remain in recovery data.

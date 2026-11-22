@@ -44,7 +44,12 @@ def package_licenses(package, destination):
         if not count:
             # Some crates omit workspace-root licenses from the published archive.
             manifest = tomllib.loads(archive.extractfile(f'{name}-{version}/Cargo.toml').read().decode())
-            vcs = json.load(archive.extractfile(f'{name}-{version}/.cargo_vcs_info.json'))
+            if (name, version) in {('winapi-i686-pc-windows-gnu', '0.4.0'), ('winapi-x86_64-pc-windows-gnu', '0.4.0')}:
+                # These two import-library archives omit both the license and VCS metadata.
+                # The pinned winapi workspace revision contains those crates and the joint notices.
+                vcs = {'git': {'sha1': '796a8e6c2971dc2ff1bcff166e6671284f9b5b6b'}}
+            else:
+                vcs = json.load(archive.extractfile(f'{name}-{version}/.cargo_vcs_info.json'))
             repo = manifest['package']['repository'].removesuffix('.git').rstrip('/')
             if not repo.startswith(('https://github.com/', 'https://gitlab.gnome.org/')):
                 raise RuntimeError('Manual license review needed: ' + name)

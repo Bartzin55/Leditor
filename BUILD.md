@@ -10,7 +10,7 @@ source tree or manage the build yourself.
 3. **Advanced: compile and install manually.** Manage the toolchain, native
    libraries and installation yourself, without running the installers.
 
-For the **1.9.2-alpha source ZIP**, use option 2 while that version is unpublished.
+For the **1.10.0-alpha source ZIP**, use option 2 while that version is unpublished.
 Option 1 always installs the code currently published on GitHub.
 
 Comrak 0.59.0 is compiled by Cargo from `Cargo.lock`; it needs Rust 1.89 or newer.
@@ -25,7 +25,7 @@ Internet access and several GB of free disk space are required. Initial download
 can exceed 500 MB, and compilation may take several minutes. Close Leditor before
 installing an update.
 
-Supported automatic-install targets: **Windows 10/11 x64** and **Linux x86_64
+Supported automatic-install targets: **Windows 10 version 1809 or newer / Windows 11 x64** and **Linux x86_64
 with glibc**. ARM, 32-bit, macOS and musl/Alpine are not supported by these scripts.
 
 ### Windows
@@ -141,9 +141,9 @@ unpublished ZIP; option 1 always fetches published code instead.
 This option does not run `install.sh` or `install.ps1`. You manage dependencies,
 updates and removal yourself. Keep `Cargo.lock` and use `--locked`.
 
-Requirements: **Rust 1.89+**, Cargo, **GTK 4.12+**, **GtkSourceView 5**, **libsoup 3**, GLib TLS modules and CA certificates, a native C
+Requirements: **Rust 1.89+**, Cargo, **GTK 4.12+**, **GtkSourceView 5**, **PangoCairo**, **libsoup 3**, GLib TLS modules and CA certificates, a native C
 compiler, pkg-config and GLib's `glib-compile-resources`. Windows also requires
-MinGW's `windres`. The source archive does not include native runtime binaries.
+MinGW's `windres` and Windows 10 build 17763 or newer for ConPTY. Cargo obtains the terminal crates from the lockfile. The source archive does not include native runtime binaries.
 
 ### Obtain the source
 
@@ -161,7 +161,7 @@ Run the following build commands in this directory, where `Cargo.toml` is locate
 On Ubuntu 24.04, install the native development packages:
 
 ```sh
-sudo apt install build-essential git pkg-config libgtk-4-dev libgtksourceview-5-dev libglib2.0-dev-bin libsoup-3.0-dev glib-networking ca-certificates
+sudo apt install build-essential git pkg-config libgtk-4-dev libpango1.0-dev libgtksourceview-5-dev libglib2.0-dev-bin libsoup-3.0-dev glib-networking ca-certificates
 ```
 
 Install Rust 1.89+ and Cargo separately using the instructions at
@@ -171,7 +171,7 @@ minimum version.
 On Arch Linux:
 
 ```sh
-sudo pacman -S --needed base-devel git rust gtk4 gtksourceview5 libsoup3 glib-networking ca-certificates glib2-devel pkgconf
+sudo pacman -S --needed base-devel git rust gtk4 pango gtksourceview5 libsoup3 glib-networking ca-certificates glib2-devel pkgconf
 ```
 
 Check the toolchain and build:
@@ -218,7 +218,7 @@ If asked to close the terminal, reopen UCRT64 and run the update again before
 installing build packages:
 
 ```sh
-pacman -S --needed git mingw-w64-ucrt-x86_64-rust mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-gtk4 mingw-w64-ucrt-x86_64-gtksourceview5 mingw-w64-ucrt-x86_64-libsoup3 mingw-w64-ucrt-x86_64-glib-networking mingw-w64-ucrt-x86_64-ca-certificates mingw-w64-ucrt-x86_64-pkgconf
+pacman -S --needed git mingw-w64-ucrt-x86_64-rust mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-gtk4 mingw-w64-ucrt-x86_64-pango mingw-w64-ucrt-x86_64-gtksourceview5 mingw-w64-ucrt-x86_64-libsoup3 mingw-w64-ucrt-x86_64-glib-networking mingw-w64-ucrt-x86_64-ca-certificates mingw-w64-ucrt-x86_64-pkgconf
 ```
 
 Obtain the source as described above, then compile and run from UCRT64:

@@ -175,3 +175,13 @@ pinch-zoom = Pellizcar el panel táctil para ajustar el zoom
 paste-save-markdown = Guarde el documento con extensión .md antes de pegar una imagen.
 pasted-image = Imagen pegada
 paste-image-failed = No se pudo pegar la imagen
+
+terminal = Terminal
+
+terminal-new = Abrir nuevo terminal
+
+terminal-close = Cerrar terminal
+
+terminal-show = Mostrar área del terminal
+
+terminal-confirm = Cerrar el terminal interrumpirá los procesos en ejecución. ¿Continuar?

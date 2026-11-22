@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.10.0-alpha] — 2026-11-22
+
+- Added a resizable, tabbed terminal below the editor and navigation bars. New
+  shells open in the current project or the user's home directory.
+- Added the Terminal menu, toolbar toggle and shortcuts Ctrl+J, Ctrl+T and
+  Alt+Delete. Hidden terminals retain their processes and scrollback.
+- Added running-job indicators and confirmation when closing busy terminals.
+- Updated English, Brazilian Portuguese and Spanish UI text and shortcut help.
+
 ## [1.9.2-alpha] — 2026-11-17
 
 - Select Explorer files on one click and open them on double-click. Folders select and toggle on one click.

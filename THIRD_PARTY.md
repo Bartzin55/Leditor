@@ -1,4 +1,4 @@
-# Dependency licenses — Leditor 1.9.2-alpha
+# Dependency licenses — Leditor 1.10.0-alpha
 
 See LICENSES/ for collected texts and provenance. Native PDFium notices are
 included; installers also preserve exact GTK runtime package notices. The
@@ -9,9 +9,12 @@ Leditor's source remains MIT. Its license does not replace licenses on linked li
 
 | Component | License | Role |
 |---|---|---|
+| portable-pty | MIT | Unix pseudoterminals and Windows ConPTY |
+| vt100 / vte | MIT / Apache-2.0 OR MIT | Terminal screen and ANSI parsing |
+| pangocairo Rust bindings | MIT | Rendering the terminal grid with the dynamically linked Pango/Cairo runtime |
 | Comrak 0.59.0 | BSD-2-Clause | Markdown parsing; no CLI or Syntect features |
 | emojis / finl_unicode / unicode-normalization | MIT or Apache-2.0 plus Unicode data terms (see exact notices) | Emoji and Unicode processing |
-| rustix | Apache-2.0 OR Apache-2.0 WITH LLVM-exception OR MIT | Atomic no-replace filesystem operation on Linux |
+| rustix | Apache-2.0 OR Apache-2.0 WITH LLVM-exception OR MIT | Filesystem operations and terminal process signals on Linux |
 | sourceview5 Rust bindings | MIT | GtkSourceView interface |
 | GtkSourceView native library | LGPL-2.1-or-later | Editing, minimap, gutter, indentation, case conversion and syntax highlighting |
 | gtk-rs Rust bindings | MIT | GTK/GLib/GIO bindings |
@@ -21,7 +24,7 @@ Leditor's source remains MIT. Its license does not replace licenses on linked li
 | GdkPixbuf | LGPL-2.1-or-later; loaders have their own notices | PNG/JPEG decode |
 | fluent-bundle / unic-langid | MIT OR Apache-2.0 | Existing localization |
 | tempfile | MIT OR Apache-2.0 | Existing atomic file operations |
-| windows-sys | MIT OR Apache-2.0 | Windows theme query and atomic no-replace moves |
+| windows-sys | MIT OR Apache-2.0 | Windows theme, file operations and per-terminal Job Objects |
 
 GtkSourceView does not require changing Leditor's own license to GPL. Distributors must still comply with LGPL requirements for the native libraries (including notices, applicable source availability and replacement/relinking rights). Do not describe LGPL libraries themselves as MIT. Prefer normal dynamic linking and retain the runtime's licenses. Modifying LGPL components brings obligations for those modifications.
 

@@ -68,6 +68,10 @@ pub(super) fn build(
             vec!["minimap", "focus", "line-numbers", "show-explorer", "theme"],
         ),
         (
+            "terminal",
+            vec!["terminal-new", "terminal-close", "terminal-show"],
+        ),
+        (
             "other",
             vec![
                 "input-method",
@@ -99,7 +103,7 @@ pub(super) fn build(
                 "minimap" | "focus" | "indent-guides" | "word-wrap" | "convert-tabs"
                 | "enable-autosave" | "restore-session" | "whitespace" | "go-to-line"
                 | "auto-close" | "trim-trailing" | "sort-lines" | "sort-characters"
-                | "only-view" | "disable-internet" => {
+                | "terminal-show" | "only-view" | "disable-internet" => {
                     gio::SimpleAction::new_stateful(name, None, &false.to_variant())
                 }
                 "auto-indent" | "line-numbers" | "show-explorer" | "syntax-enable"

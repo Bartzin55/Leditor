@@ -7,6 +7,24 @@ pub struct Shortcut {
 }
 pub const SHORTCUTS: &[Shortcut] = &[
     Shortcut {
+        action: "terminal-new",
+        label: "terminal-new",
+        accelerators: &["<Primary>t"],
+        display: "Ctrl+T",
+    },
+    Shortcut {
+        action: "terminal-show",
+        label: "terminal-show",
+        accelerators: &["<Primary>j"],
+        display: "Ctrl+J",
+    },
+    Shortcut {
+        action: "terminal-close",
+        label: "terminal-close",
+        accelerators: &["<Alt>Delete"],
+        display: "Alt+Del",
+    },
+    Shortcut {
         action: "minimap",
         label: "minimap",
         accelerators: &["<Primary>m"],

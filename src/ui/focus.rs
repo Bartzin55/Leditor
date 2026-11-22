@@ -31,12 +31,28 @@ impl Editor {
         let keys = gtk::EventControllerKey::new();
         keys.set_propagation_phase(gtk::PropagationPhase::Capture);
         let weak = Rc::downgrade(self);
-        keys.connect_key_pressed(move |_, key, _, state| {
+        keys.connect_key_pressed(move |controller, key, _, state| {
             use gtk::gdk::{Key, ModifierType};
             let Some(editor) = weak.upgrade() else {
                 return glib::Propagation::Proceed;
             };
             let modifiers = state & gtk::accelerator_get_default_mod_mask();
+            if let Some(terminal) = editor.terminal.focused() {
+                let action = match (key, modifiers) {
+                    (Key::j, ModifierType::CONTROL_MASK) => Some("terminal-show"),
+                    (Key::t, ModifierType::CONTROL_MASK) => Some("terminal-new"),
+                    (Key::Delete, ModifierType::ALT_MASK) => Some("terminal-close"),
+                    (Key::f, ModifierType::CONTROL_MASK) => Some("find-replace"),
+                    (Key::g, ModifierType::CONTROL_MASK) => Some("go-to-line"),
+                    _ => None,
+                };
+                if let Some(name) = action {
+                    editor.actions[name].activate(None);
+                } else {
+                    terminal.key(controller, key, state);
+                }
+                return glib::Propagation::Stop;
+            }
             let explorer = editor.pointer_over_explorer();
             let row_focused = gtk::prelude::GtkWindowExt::focus(&editor.window)
                 .is_some_and(|focus| focus.is_ancestor(&editor.explorer.panel));

@@ -42,7 +42,7 @@ def run(*args, **kwargs):
 
 def fetch(url, dest):
     print('Downloading:', url, flush=True)
-    req = urllib.request.Request(url, headers={'User-Agent': 'Leditor-installer/1.9.2-alpha'})
+    req = urllib.request.Request(url, headers={'User-Agent': 'Leditor-installer/1.10.0-alpha'})
     with urllib.request.urlopen(req, timeout=120) as response, open(dest, 'wb') as out:
         shutil.copyfileobj(response, out)
 
@@ -68,7 +68,8 @@ def native_available():
         return False
     return subprocess.call(['pkg-config', '--atleast-version=4.12', 'gtk4']) == 0 and subprocess.call(
         ['pkg-config', '--atleast-version=5.0', 'gtksourceview-5']) == 0 and subprocess.call(
-        ['pkg-config', '--atleast-version=3.0', 'libsoup-3.0']) == 0
+        ['pkg-config', '--atleast-version=3.0', 'libsoup-3.0']) == 0 and subprocess.call(
+        ['pkg-config', '--exists', 'pangocairo']) == 0
 
 
 def install(args):
@@ -176,7 +177,7 @@ def install(args):
             runtime = generation / 'runtime'
             if not native:
                 print('Preparing private GTK/GtkSourceView runtime (no system packages).', flush=True)
-                conda(runtime, ['gtk4>=4.12', 'gtksourceview>=5,<6', 'libsoup>=3,<4', 'glib-networking', 'ca-certificates', 'glib', 'zlib', 'libffi', 'expat', 'libxml2-devel'])
+                conda(runtime, ['gtk4>=4.12', 'pango', 'gtksourceview>=5,<6', 'libsoup>=3,<4', 'glib-networking', 'ca-certificates', 'glib', 'zlib', 'libffi', 'expat', 'libxml2-devel'])
                 env['PKG_CONFIG_PATH'] = str(runtime / 'lib/pkgconfig') + ':' + str(runtime / 'share/pkgconfig')
                 env['LD_LIBRARY_PATH'] = str(runtime / 'lib')
                 env['PATH'] = str(runtime / 'bin') + ':' + env['PATH']
@@ -218,6 +219,9 @@ def install(args):
                         shutil.copy2(path, target)
             launcher = '#!/bin/sh\n# Leditor managed launcher\nexport LEDITOR_MANAGED_INSTALL=1\n'
             if not native:
+                # Keep the caller's original runtime paths for integrated shells.
+                for key in ('GIO_EXTRA_MODULES', 'SSL_CERT_FILE', 'LD_LIBRARY_PATH', 'XDG_DATA_DIRS', 'GSETTINGS_SCHEMA_DIR'):
+                    launcher += f'export LEDITOR_HOST_{key}="${{{key}+=}}${{{key}-}}"\n'
                 launcher += 'export GIO_EXTRA_MODULES=' + shlex.quote(str(runtime / 'lib/gio/modules')) + '\n'
                 launcher += 'export SSL_CERT_FILE=' + shlex.quote(str(runtime / 'ssl/cacert.pem')) + '\n'
                 launcher += 'export LD_LIBRARY_PATH=' + shlex.quote(str(runtime / 'lib')) + '\n'

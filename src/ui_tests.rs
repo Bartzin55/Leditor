@@ -1587,3 +1587,129 @@ mod version180;
 
 #[path = "ui_190_tests.rs"]
 mod version190;
+
+#[cfg(target_os = "linux")]
+#[test]
+#[ignore = "Requires X11, xdotool, bash and a window manager"]
+fn integrated_terminal_sessions() {
+    if crate::test_support::in_child_process(module_path!(), "integrated_terminal_sessions") {
+        return;
+    }
+    let tmp = tempfile::tempdir().unwrap();
+    let project = tmp.path().join("project with spaces");
+    let home = tmp.path().join("home");
+    std::fs::create_dir(&home).unwrap();
+    std::fs::create_dir(&project).unwrap();
+    std::fs::write(
+        home.join(".bashrc"),
+        "export STARTUP_OK=yes\nPS1='ready> '\n",
+    )
+    .unwrap();
+    std::env::set_var("HOME", &home);
+    std::env::set_var("SHELL", "/bin/bash");
+    std::env::set_var("XDG_CONFIG_HOME", &home);
+    std::env::set_var("XDG_DATA_HOME", &home);
+    gtk::init().unwrap();
+    let app = gtk::Application::builder()
+        .application_id("io.github.leditor.TerminalTest")
+        .flags(gio::ApplicationFlags::NON_UNIQUE)
+        .build();
+    app.register(gio::Cancellable::NONE).unwrap();
+    let editor = create(&app);
+    pump_until(|| editor.window.is_active());
+    let key = |key: &str| {
+        assert!(std::process::Command::new("xdotool")
+            .args(["key", "--clearmodifiers", key])
+            .status()
+            .unwrap()
+            .success());
+    };
+    key("ctrl+j");
+    pump_until(|| editor.terminal.book.n_pages() == 1);
+    let first = editor.terminal.current().unwrap();
+    first.send(b"pwd > location; printf '%s' \"$STARTUP_OK\" > startup\r");
+    pump_until(|| std::fs::read_to_string(home.join("startup")).is_ok_and(|v| v == "yes"));
+    assert_eq!(
+        std::fs::read_to_string(home.join("location"))
+            .unwrap()
+            .trim(),
+        home.to_str().unwrap()
+    );
+    editor.load_folder(project.clone());
+    key("ctrl+t");
+    pump_until(|| editor.terminal.book.n_pages() == 2);
+    let second = editor.terminal.current().unwrap();
+    pump_until(|| second.view.width() > 0);
+    let width = second.view.width();
+    second.send(b"pwd > location; printf '\\033[31m%s\\033[0m\\n' 'color-ok'; sleep 1; echo ok > completed\r");
+    pump_until(|| second.dot.is_visible());
+    key("alt+Delete");
+    click("Cancel");
+    pump_until(|| editor.window.is_active() && second.view.has_focus());
+    assert_eq!(editor.terminal.book.n_pages(), 2);
+    key("ctrl+j");
+    pump_until(|| !editor.terminal.book.is_visible());
+    pump_until(|| project.join("completed").exists());
+    key("ctrl+j");
+    pump_until(|| editor.terminal.book.is_visible());
+    assert_eq!(editor.terminal.book.n_pages(), 2);
+    assert!(Rc::ptr_eq(&editor.terminal.current().unwrap(), &second));
+    assert_eq!(
+        std::fs::read_to_string(project.join("location"))
+            .unwrap()
+            .trim(),
+        project.to_str().unwrap()
+    );
+    assert!(second
+        .parser
+        .borrow()
+        .screen()
+        .contents()
+        .contains("color-ok"));
+    let before = second.view.height();
+    editor.terminal.split.set_position(100);
+    pump_until(|| second.view.height() > before);
+    assert_eq!(second.view.width(), width);
+    key("ctrl+f");
+    pump_until(|| editor.search.bar.is_visible());
+    assert!(editor.terminal.book.is_visible());
+    key("Escape");
+    pump_until(|| !editor.search.bar.is_visible());
+    second.view.grab_focus();
+    key("ctrl+g");
+    pump_until(|| editor.goto.bar.is_visible());
+    assert!(editor.terminal.book.is_visible());
+    key("Escape");
+    pump_until(|| !editor.goto.bar.is_visible());
+    second.view.grab_focus();
+    second.send(b"sleep 60\r");
+    pump_until(|| second.busy());
+    key("ctrl+c");
+    pump_until(|| !second.busy());
+    // Record the actual foreground process so closure tests more than the widget count.
+    second.send(b"sh -c 'echo $$ > job.pid; exec sleep 30'\r");
+    pump_until(|| {
+        std::fs::read_to_string(project.join("job.pid"))
+            .is_ok_and(|v| v.trim().parse::<u32>().is_ok())
+    });
+    let pid: u32 = std::fs::read_to_string(project.join("job.pid"))
+        .unwrap()
+        .trim()
+        .parse()
+        .unwrap();
+    let proc = std::path::PathBuf::from(format!("/proc/{pid}"));
+    pump_until(|| second.busy());
+    capture(&editor, "110-terminal.png");
+    drop(second);
+    key("alt+Delete");
+    click("Close terminal");
+    pump_until(|| editor.terminal.book.n_pages() == 1);
+    pump_until(|| {
+        !proc.exists()
+            || std::fs::read_to_string(proc.join("stat")).is_ok_and(|v| v.contains(") Z "))
+    });
+    first.send(b"exit\r");
+    pump_until(|| !editor.terminal.book.is_visible());
+    assert!(!editor.actions["terminal-close"].is_enabled());
+    editor.window.destroy();
+}

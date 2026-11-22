@@ -83,7 +83,10 @@ impl Editor {
         let weak = Rc::downgrade(self);
         keys.connect_key_pressed(move |_, key, _, state| {
             use gtk::gdk::{Key, ModifierType};
-            if let Some(e) = weak.upgrade().filter(|e| e.search.bar.is_visible()) {
+            if let Some(e) = weak
+                .upgrade()
+                .filter(|e| e.search.bar.is_visible() && e.terminal.focused().is_none())
+            {
                 if (key == Key::Return || key == Key::KP_Enter)
                     && state.contains(ModifierType::SHIFT_MASK)
                     && !state.intersects(ModifierType::CONTROL_MASK | ModifierType::ALT_MASK)

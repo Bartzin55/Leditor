@@ -14,6 +14,7 @@ mod popups;
 mod session;
 mod shortcuts;
 mod tab;
+mod terminal;
 #[cfg(test)]
 mod test_support;
 mod ui;

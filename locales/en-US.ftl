@@ -178,3 +178,13 @@ pinch-zoom = Touchpad pinch to zoom
 paste-save-markdown = Save the document with a .md extension before pasting an image.
 pasted-image = Pasted Image
 paste-image-failed = Could not paste image
+
+terminal = Terminal
+
+terminal-new = Open new terminal
+
+terminal-close = Close terminal
+
+terminal-show = Show terminal area
+
+terminal-confirm = Closing the terminal will interrupt running processes. Continue?

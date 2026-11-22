@@ -1,5 +1,24 @@
 # Leditor
 
+## 1.10.0-alpha — Integrated terminal
+
+Open a shell with **Ctrl+T**. Each terminal tab starts in the folder currently
+open in the Explorer, or in your home directory when no folder is open.
+Drag the divider above the terminal tabs to adjust their height. Find/Replace
+and Go to Line appear above the divider.
+
+| Shortcut | Action |
+| --- | --- |
+| Ctrl+J | Show or hide the terminal panel. Creates a shell when the panel has no tabs. |
+| Ctrl+T | Open another terminal tab and focus it. |
+| Alt+Delete | Close the selected terminal tab while the panel is visible. |
+
+The **Terminal** menu and toolbar toggle control the same panel. Hiding the panel
+keeps shells, running jobs and scrollback alive. A green dot marks a detected
+running job. Closing a busy tab asks for confirmation. Terminal sessions last
+until the tab or Leditor closes. ANSI colors and Unicode prompt symbols are
+supported. Icon glyphs depend on the fonts installed on your system.
+
 ## 1.9.2-alpha — Explorer selection and shortcuts
 
 Click a file to select it, double-click to open it, and click a folder to select
@@ -152,7 +171,7 @@ commits/tags and third-party versions are unchanged.
 - Ctrl+Tab / Ctrl+Shift+Tab navigate tabs in display order, wrapping at the ends.
 - Ctrl+Shift+O opens a folder; Ctrl+Shift+W closes it; Ctrl+Shift+N creates one.
 
-Use `bash install.sh --source .` or `powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1 -Source .` from this extracted ZIP. This source contains the 1.9.2-alpha update. Until it is published, use this ZIP with the source option; the standalone GitHub installer fetches the published branch.
+Use `bash install.sh --source .` or `powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1 -Source .` from this extracted ZIP. This source contains the 1.10.0-alpha update. Until it is published, use this ZIP with the source option; the standalone GitHub installer fetches the published branch.
 See BUILD.md, DEVELOPMENT.md and VALIDATION.md for setup, design and test results.
 
 
@@ -179,7 +198,7 @@ MIT. See [VALIDATION.md](VALIDATION.md) for the actual validation limits.
 
 ### A modern text editor for Linux and Windows.
 
-**Version:** 1.9.2-alpha
+**Version:** 1.10.0-alpha
 **Release date:** November 10, 2026
 
 Leditor brings text editing and file organization together in a clean, minimalist workspace. Write, edit, and browse your files with independent tabs, an integrated file explorer, and a distraction-free interface.
@@ -282,7 +301,7 @@ Leditor's roadmap focuses on richer editing, broader file support, and a more cu
 - **Additional interface languages** and localization.
 - **Support for more text encodings.**
 
-These features are planned for future releases and are not included in version 1.9.2-alpha.
+These features are planned for future releases and are not included in version 1.10.0-alpha.
 
 ## Get Started
 

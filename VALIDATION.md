@@ -1,4 +1,21 @@
-# Validation — Leditor 1.10.0-alpha
+# Validation — Leditor 1.10.1-alpha
+
+2026-11-22. Tested on Linux x86_64 using GTK 4.24.1 and X11 (Xvfb/Openbox).
+The Linux development build, formatting and Cargo checks passed.
+The default suite passed 43 tests and skipped 14 optional tests.
+
+Three optional graphical regressions passed individually: integrated terminal
+sessions, Explorer mouse/keyboard actions and document tabs/bracket styles.
+The terminal test moves the pointer between document, Explorer and terminal
+with xdotool, types into the focused panes and switches the live terminal
+between both themes. Captured images showed 30-pixel document and terminal
+bars with a blue active indicator in both themes. The document tabs regression
+emitted one GDK frame-timing warning.
+
+Windows GNU Rust target checking passed using host GTK pkg-config metadata.
+Native Windows and Wayland execution were not tested for this patch.
+
+## Previous validation — Leditor 1.10.0-alpha
 
 2026-11-22. Based on 1.9.2-alpha, commit
 `5f8f2b6342a9f4e38d95175faa766bc8c7263bd6`. Linux x86_64, Rust 1.100.0,

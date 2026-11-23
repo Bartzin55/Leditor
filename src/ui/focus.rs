@@ -28,6 +28,83 @@ impl Editor {
             }
         });
         root.add_controller(motion);
+        // Only actual pointer motion changes the keyboard target. A shortcut can
+        // still focus a search field or open a terminal under a stationary pointer.
+        let hover = gtk::EventControllerMotion::new();
+        hover.set_propagation_phase(gtk::PropagationPhase::Capture);
+        let weak = Rc::downgrade(self);
+        let last_position = Cell::new(None);
+        hover.connect_motion(move |controller, x, y| {
+            if last_position.replace(Some((x, y))) == Some((x, y)) {
+                return;
+            }
+            let Some(e) = weak.upgrade() else { return };
+            if !e.window.is_active()
+                || e.busy.get()
+                || controller
+                    .current_event()
+                    .is_none_or(|event| event.event_type() != gtk::gdk::EventType::MotionNotify)
+                || controller.current_event_state().intersects(
+                    gtk::gdk::ModifierType::BUTTON1_MASK
+                        | gtk::gdk::ModifierType::BUTTON2_MASK
+                        | gtk::gdk::ModifierType::BUTTON3_MASK,
+                )
+            {
+                return;
+            }
+            let Some(widget) = controller
+                .widget()
+                .and_then(|root| root.pick(x, y, gtk::PickFlags::DEFAULT))
+            else {
+                return;
+            };
+            if widget.ancestor(gtk::Popover::static_type()).is_some() {
+                return;
+            }
+            let inside = |region: &gtk::Widget| widget == *region || widget.is_ancestor(region);
+            if inside(e.explorer.panel.upcast_ref()) {
+                if gtk::prelude::GtkWindowExt::focus(&e.window)
+                    .is_some_and(|w| w == e.explorer.panel || w.is_ancestor(&e.explorer.panel))
+                {
+                    return;
+                }
+                let mut row = e.explorer.rows.first_child();
+                while let Some(w) = row {
+                    if w.has_css_class("selected") {
+                        w.grab_focus();
+                        return;
+                    }
+                    row = w.next_sibling();
+                }
+                e.explorer.panel.grab_focus();
+                e.explorer.focused.set(true);
+                e.refresh();
+            } else if let Some(t) = e.terminal.current().filter(|t| inside(t.view.upcast_ref())) {
+                if !t.view.has_focus() {
+                    e.explorer.focused.set(false);
+                    t.view.grab_focus();
+                    e.refresh();
+                }
+            } else if inside(e.stack.upcast_ref()) {
+                if let Some(tab) = e.current() {
+                    let target: &gtk::Widget = if tab.is_preview() {
+                        tab.preview_scroll.upcast_ref()
+                    } else if tab.is_text() {
+                        tab.view.upcast_ref()
+                    } else {
+                        tab.scroll.upcast_ref()
+                    };
+                    if !target.has_focus()
+                        && !gtk::prelude::GtkWindowExt::focus(&e.window)
+                            .is_some_and(|w| w.is_ancestor(target))
+                    {
+                        e.explorer.focused.set(false);
+                        target.grab_focus();
+                    }
+                }
+            }
+        });
+        root.add_controller(hover);
         let keys = gtk::EventControllerKey::new();
         keys.set_propagation_phase(gtk::PropagationPhase::Capture);
         let weak = Rc::downgrade(self);

@@ -1,16 +1,19 @@
 use gtk::{cairo, pango, prelude::*};
 use vt100::{Color, Screen};
-const BG: u32 = 0x17191c;
-const FG: u32 = 0xe6e6e6;
-fn rgb(color: Color, default: u32) -> u32 {
-    const BASE: [u32; 16] = [
+
+fn rgb(color: Color, default: u32, light: bool) -> u32 {
+    const DARK: [u32; 16] = [
         0x252525, 0xcd4949, 0x59aa68, 0xd4aa51, 0x558acc, 0xad72bf, 0x54acb7, 0xd0d0d0, 0x757575,
         0xff7373, 0x82d991, 0xf1d17c, 0x86b7ef, 0xd99dea, 0x84d8df, 0xffffff,
+    ];
+    const LIGHT: [u32; 16] = [
+        0x202124, 0xa52232, 0x23652f, 0x805800, 0x215b99, 0x833583, 0x086870, 0x555b63, 0x636871,
+        0xc12340, 0x25753b, 0x926200, 0x125fb3, 0x99439b, 0x007682, 0x727780,
     ];
     match color {
         Color::Default => default,
         Color::Rgb(r, g, b) => u32::from_be_bytes([0, r, g, b]),
-        Color::Idx(i) if i < 16 => BASE[i as usize],
+        Color::Idx(i) if i < 16 => (if light { &LIGHT } else { &DARK })[i as usize],
         Color::Idx(i) if i >= 232 => (8 + 10 * u32::from(i - 232)) * 0x010101,
         Color::Idx(i) => {
             let i = i - 16;
@@ -36,11 +39,22 @@ pub fn metrics(area: &gtk::DrawingArea) -> (i32, i32) {
     layout.set_font_description(Some(&pango::FontDescription::from_string("Monospace 11")));
     layout.pixel_size()
 }
-pub fn draw(area: &gtk::DrawingArea, cr: &cairo::Context, screen: &Screen, cell: (i32, i32)) {
+pub fn draw(
+    area: &gtk::DrawingArea,
+    cr: &cairo::Context,
+    screen: &Screen,
+    cell: (i32, i32),
+    light: bool,
+) {
+    let (background, foreground) = if light {
+        (0xffffff, 0x202124)
+    } else {
+        (0x17191c, 0xe6e6e6)
+    };
     let (w, h) = cell;
     let layout = area.create_pango_layout(None);
     let mut font = pango::FontDescription::from_string("Monospace 11");
-    ink(cr, BG);
+    ink(cr, background);
     let _ = cr.paint();
     let (rows, cols) = screen.size();
     for y in 0..rows {
@@ -49,15 +63,15 @@ pub fn draw(area: &gtk::DrawingArea, cr: &cairo::Context, screen: &Screen, cell:
             if c.is_wide_continuation() {
                 continue;
             }
-            let mut fg = rgb(c.fgcolor(), FG);
-            let mut bg = rgb(c.bgcolor(), BG);
+            let mut fg = rgb(c.fgcolor(), foreground, light);
+            let mut bg = rgb(c.bgcolor(), background, light);
             if c.inverse() {
                 std::mem::swap(&mut fg, &mut bg)
             }
             let left = f64::from(i32::from(x) * w);
             let top = f64::from(i32::from(y) * h);
             let width = f64::from(if c.is_wide() { 2 * w } else { w });
-            if bg != BG {
+            if bg != background {
                 ink(cr, bg);
                 cr.rectangle(left, top, width, f64::from(h));
                 let _ = cr.fill();
@@ -88,7 +102,7 @@ pub fn draw(area: &gtk::DrawingArea, cr: &cairo::Context, screen: &Screen, cell:
     }
     if !screen.hide_cursor() && screen.scrollback() == 0 {
         let (y, x) = screen.cursor_position();
-        ink(cr, FG);
+        ink(cr, foreground);
         cr.rectangle(
             f64::from(i32::from(x) * w),
             f64::from(i32::from(y) * h),

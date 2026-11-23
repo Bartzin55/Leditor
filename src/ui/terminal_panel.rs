@@ -20,6 +20,7 @@ impl Panel {
             .scrollable(true)
             .visible(false)
             .build();
+        book.add_css_class("terminal-tabs");
         split.set_end_child(Some(&book));
         Self {
             split,
@@ -38,6 +39,11 @@ impl Panel {
     pub fn focused(&self) -> Option<Rc<Terminal>> {
         self.current()
             .filter(|t| self.book.is_visible() && t.view.has_focus())
+    }
+    pub fn set_light(&self, light: bool) {
+        for terminal in self.tabs.borrow().iter() {
+            terminal.set_light(light);
+        }
     }
     pub fn busy(&self) -> bool {
         self.tabs.borrow().iter().any(|t| t.busy())
@@ -141,6 +147,7 @@ impl Editor {
             }
         };
         let p = &self.terminal;
+        t.set_light(self.preview_light());
         let n = p.serial.get() + 1;
         p.serial.set(n);
         let label = gtk::Box::new(gtk::Orientation::Horizontal, 5);

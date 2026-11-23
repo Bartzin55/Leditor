@@ -44,6 +44,7 @@ pub struct Terminal {
     pub name: String,
     session: RefCell<Session>,
     pub(crate) parser: RefCell<vt100::Parser<Replies>>,
+    light: Cell<bool>,
     im: gtk::IMMulticontext,
     cell: Cell<(i32, i32)>,
 }
@@ -63,6 +64,7 @@ impl Terminal {
         dot.set_visible(false);
         let replies = Replies(session.input.clone());
         let term = Rc::new(Self {
+            light: Cell::new(false),
             cell: Cell::new(render::metrics(&view)),
             view,
             session: RefCell::new(session),
@@ -74,7 +76,13 @@ impl Terminal {
         let weak = Rc::downgrade(&term);
         term.view.set_draw_func(move |area, cr, _, _| {
             if let Some(t) = weak.upgrade() {
-                render::draw(area, cr, t.parser.borrow().screen(), t.cell.get());
+                render::draw(
+                    area,
+                    cr,
+                    t.parser.borrow().screen(),
+                    t.cell.get(),
+                    t.light.get(),
+                );
             }
         });
         let weak = Rc::downgrade(&term);
@@ -133,6 +141,10 @@ impl Terminal {
             }
         });
         Ok(term)
+    }
+    pub fn set_light(&self, light: bool) {
+        self.light.set(light);
+        self.view.queue_draw();
     }
     pub fn busy(&self) -> bool {
         self.session.borrow().busy()

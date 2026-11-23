@@ -42,6 +42,7 @@ pub(super) struct Explorer {
 impl Explorer {
     pub fn new() -> Self {
         let panel = gtk::Box::new(gtk::Orientation::Vertical, 0);
+        panel.set_focusable(true);
         panel.set_width_request(230);
         panel.add_css_class("explorer");
         let rows = gtk::Box::new(gtk::Orientation::Vertical, 0);

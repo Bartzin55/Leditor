@@ -1,5 +1,14 @@
-# Development Notes — Leditor 1.10.0-alpha
+# Development Notes — Leditor 1.10.1-alpha
 
+
+## 1.10.1-alpha integration
+
+GTK CSS styles the document headers and the terminal notebook's native tabs.
+The existing theme action updates the palette of each terminal, including hidden
+tabs. Indexed colors 16–255 and explicit RGB values retain their ANSI meanings.
+A window content motion controller routes focus to the visible pane under the
+pointer and skips mouse-button drags. Entering the Explorer restores focus to
+the existing selection.
 
 ## 1.10.0-alpha integration
 

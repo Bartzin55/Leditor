@@ -1640,6 +1640,51 @@ fn integrated_terminal_sessions() {
     pump_until(|| editor.terminal.book.n_pages() == 2);
     let second = editor.terminal.current().unwrap();
     pump_until(|| second.view.width() > 0);
+    let xid = std::process::Command::new("xdotool")
+        .arg("getactivewindow")
+        .output()
+        .unwrap();
+    let xid = String::from_utf8(xid.stdout).unwrap();
+    let hover = |widget: &gtk::Widget| {
+        let bounds = widget.compute_bounds(&editor.window).unwrap();
+        assert!(std::process::Command::new("xdotool")
+            .args([
+                "mousemove",
+                "--window",
+                xid.trim(),
+                &((bounds.x() + bounds.width() / 2.) as i32).to_string(),
+                &((bounds.y() + bounds.height() / 2.) as i32).to_string(),
+            ])
+            .status()
+            .unwrap()
+            .success());
+    };
+    let doc = editor.current().unwrap();
+    hover(doc.view.upcast_ref());
+    pump_until(|| doc.view.has_focus());
+    key("h");
+    pump_until(|| doc.view.buffer().char_count() == 1);
+    hover(editor.explorer.panel.upcast_ref());
+    pump_until(|| editor.explorer.focused.get() && !doc.view.has_focus());
+    key("x");
+    hover(second.view.upcast_ref());
+    pump_until(|| second.view.has_focus());
+    key("z");
+    pump_until(|| second.parser.borrow().screen().contents().contains('z'));
+    key("ctrl+u");
+    assert_eq!(doc.view.buffer().char_count(), 1);
+    for scheme in ["dark", "light"] {
+        editor.actions["theme"].activate(Some(&scheme.to_variant()));
+        drain();
+        let header = editor.terminal.book.first_child().unwrap();
+        assert!(
+            (header.height() - editor.tab_bar.height()).abs() <= 1,
+            "terminal header {} vs document bar {}",
+            header.height(),
+            editor.tab_bar.height()
+        );
+        capture(&editor, &format!("terminal-{scheme}.png"));
+    }
     let width = second.view.width();
     second.send(b"pwd > location; printf '\\033[31m%s\\033[0m\\n' 'color-ok'; sleep 1; echo ok > completed\r");
     pump_until(|| second.dot.is_visible());

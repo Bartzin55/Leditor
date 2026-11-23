@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.10.1-alpha] — 2026-11-22
+
+- Unified the document and terminal tab styles and compacted the terminal tab bar.
+- Added a light terminal palette for the default text, background, cursor and ANSI colors.
+- Keyboard focus follows pointer movement between the document, Explorer and terminal.
+
 ## [1.10.0-alpha] — 2026-11-22
 
 - Added a resizable, tabbed terminal below the editor and navigation bars. New

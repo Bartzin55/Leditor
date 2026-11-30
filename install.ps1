@@ -1,4 +1,4 @@
-# Leditor 1.10.1-alpha: GTK 4.12+, PangoCairo, GtkSourceView 5, libsoup 3 and GLib TLS support.
+# Leditor 1.11.0-alpha: GTK 4.12+, PangoCairo, GtkSourceView 5, libsoup 3 and GLib TLS support.
 #Requires -Version 5.1
 [CmdletBinding()]
 param([ValidateSet('user','system')][string]$Scope, [string]$Source, [string]$Ref = 'main')

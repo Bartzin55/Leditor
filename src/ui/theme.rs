@@ -30,9 +30,10 @@ impl Editor {
         if let Some(settings) = gtk::Settings::default() {
             // Restore the platform value before recording its preference. An
             // earlier editor instance may have set a process-local override.
-            if settings
-                .find_property("gtk-interface-color-scheme")
-                .is_some()
+            if self.is_last_window()
+                && settings
+                    .find_property("gtk-interface-color-scheme")
+                    .is_some()
             {
                 settings.reset_property("gtk-interface-color-scheme");
             }
@@ -170,11 +171,6 @@ impl Editor {
                 settings.set_gtk_application_prefer_dark_theme(!light);
             }
         }
-        gtk::style_context_add_provider_for_display(
-            &gtk::prelude::WidgetExt::display(&self.window),
-            &self.theme_css,
-            gtk::STYLE_PROVIDER_PRIORITY_APPLICATION + 2,
-        );
         for tab in self.tabs.borrow().iter() {
             self.apply_syntax(tab);
             if let Some(preview) = tab.preview.borrow().as_ref() {

@@ -185,3 +185,18 @@ terminal-close = Fechar terminal
 terminal-show = Mostrar área do terminal
 
 terminal-confirm = Fechar o terminal interromperá os processos em execução. Continuar?
+
+new-window = Nova janela
+tab-new-window = Abrir em nova janela
+sessions = Sessões
+session-save = Salvar sessão
+session-save-as = Salvar sessão como…
+session-close = Fechar sessão
+session-recent = Sessões recentes
+session-manage = Sessões salvas
+session-label = Sessão
+session-opened = Última abertura
+session-search = Pesquisar sessões…
+session-open = Abrir sessão
+session-delete-confirm = Excluir esta sessão salva?
+session-name-used = Outra sessão já usa esse nome.

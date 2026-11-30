@@ -188,3 +188,18 @@ terminal-close = Close terminal
 terminal-show = Show terminal area
 
 terminal-confirm = Closing the terminal will interrupt running processes. Continue?
+
+new-window = New window
+tab-new-window = Open in new window
+sessions = Sessions
+session-save = Save session
+session-save-as = Save session as…
+session-close = Close session
+session-recent = Recent sessions
+session-manage = Saved sessions
+session-label = Session
+session-opened = Last opened
+session-search = Search sessions…
+session-open = Open session
+session-delete-confirm = Delete this saved session?
+session-name-used = A different session already uses this name.

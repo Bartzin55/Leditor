@@ -1,4 +1,35 @@
-# Validation — Leditor 1.10.1-alpha
+# Validation — Leditor 1.11.0-alpha
+
+2026-11-30. Source base: published 1.10.1-alpha, commit
+`783a825e40d7008a8e826c167592d1db0d94751d`.
+
+| Check | Result |
+| --- | --- |
+| Linux x86_64 development build, locked dependencies | Passed |
+| Rust formatting, all-target Cargo check and patch whitespace | Passed |
+| Default Cargo test suite, Linux X11 | 46 passed, 14 optional tests ignored |
+| Three additional graphical tests | Find/replace, focus and minimap; Markdown/read-only and duplication; integrated terminals all passed |
+| Two launches of the compiled application | Each produced a separate window in one process, with a private D-Bus and again with the bus unavailable |
+| Windows GNU target | Cargo type-check passed with host GTK pkg-config metadata |
+
+Linux tests used Rust 1.100.0, GTK 4.24.1, GtkSourceView 5.18.0, Xvfb
+and Openbox. The new graphical test exercises the real window, menus, save
+prompts and session manager. It covers moving unsaved text and its cursor,
+canceling a close, closing three windows in B/A/C order, restoring C's folder
+and draft, empty-name saves, in-place updates, Save As, global fallback,
+filtering, duplicate, rename, opening a row, deletion, ten recent entries,
+same-session window ownership and startup with restore off.
+Additional tests cover restoring a copied preset and two conflicting autosaves.
+
+The optional focus test initially sent a mock motion event to the pointer-focus
+controller. It now targets the focus-mode controller, and passed on rerun.
+GTK emitted layout measurement warnings during two optional graphical tests.
+The remaining eleven optional tests were not run for this release.
+No native Windows build, installer run, Windows GUI or Wayland session was
+tested here. Windows checking did not link an executable. The source ZIP
+contains build instructions for both systems.
+
+## Previous validation — Leditor 1.10.1-alpha
 
 2026-11-22. Tested on Linux x86_64 using GTK 4.24.1 and X11 (Xvfb/Openbox).
 The Linux development build, formatting and Cargo checks passed.

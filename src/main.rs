@@ -1,4 +1,5 @@
 #![cfg_attr(target_os = "windows", windows_subsystem = "windows")]
+mod activation;
 mod app_icon;
 mod editor_view;
 mod file_icon;
@@ -12,6 +13,7 @@ mod markdown_paths;
 mod minimap;
 mod popups;
 mod session;
+mod session_catalog;
 mod shortcuts;
 mod tab;
 mod terminal;
@@ -31,6 +33,25 @@ fn main() -> gtk::glib::ExitCode {
         .application_id("io.github.leditor.Leditor")
         .build();
     app.connect_activate(ui::build);
+    if let Err(e) = app.register(gtk::gio::Cancellable::NONE) {
+        eprintln!("Leditor: {e}");
+        return gtk::glib::ExitCode::FAILURE;
+    }
+    let _primary = if app.dbus_connection().is_none() {
+        match activation::register(
+            &app,
+            &gtk::glib::user_cache_dir().join("leditor/activation"),
+        ) {
+            Ok(Some(primary)) => Some(primary),
+            Ok(None) => return gtk::glib::ExitCode::SUCCESS,
+            Err(e) => {
+                eprintln!("Leditor: {e}");
+                return gtk::glib::ExitCode::FAILURE;
+            }
+        }
+    } else {
+        None
+    };
     app.run()
 }
 

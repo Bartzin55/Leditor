@@ -1,4 +1,4 @@
-# Leditor
+# Leditor 1.11.0-alpha
 
 ![](assets/leditor.png)
 
@@ -7,17 +7,40 @@ Leditor is a modern and robust text and source code editor for Linux and Windows
 ## Features
 
 - Editing text files in UTF-8 format.
-- Work with multiple tabs.
+- Independent windows with multiple document tabs.
 - Integrated file manager: browse, create, copy, move, rename, and delete files and folders
 - Light and dark themes.
 - Optional autosave.
-- Session restoration.
+- Named work sessions, a searchable session manager and last-window restoration.
 - Markdown renderer.
 - integrated viewing of image files (.jpg and .png) and PDFs.
 - Integrated terminal.
 - No internet required.
 
 The interface is available in **English, Brazilian Portuguese, and Spanish**.
+
+## Windows and sessions
+
+Choose **File → New window** or launch Leditor again to open an empty window.
+Right-click a document tab and choose **Open in new window** to move the current
+text and cursor, including unsaved edits.
+
+With **Other → Restore session** enabled, only the first window restores a
+workspace. Closing an earlier window prompts for unsaved documents. The last
+window you close determines the folder and tabs restored next time. With
+restoration turned off, startup opens an empty editor.
+
+Use **Sessions → Save session** to name the current workspace. **Save session as**
+creates another preset. **Close session** returns to the global workspace.
+**Recent sessions** lists the ten most recently used presets. **Saved sessions**
+lets you search, open, rename, duplicate or delete them. A single click selects
+a row and a double click opens it. Selecting a session open in another window
+brings that window forward.
+
+For a backup, copy the desired `session-<id>.ini` from Leditor's user data
+directory. On Linux the default is `~/.local/share/leditor`. The global
+workspace continues to use `session.ini`. Keep the original filename when
+restoring a backup. Document paths still refer to the original files.
 
 ## What's Next
 
@@ -29,7 +52,7 @@ Leditor's roadmap focuses on richer editing, broader file support, and a more cu
 - **Additional interface languages** and localization.
 - **Support for more text encodings.**
 
-These features are planned for future releases and are not included in version 1.10.0-alpha.
+These features are planned for future releases and are not included in version 1.11.0-alpha.
 
 ## Get Started
 

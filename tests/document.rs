@@ -222,3 +222,30 @@ fn all_languages_have_matching_messages_and_variables() {
         }
     }
 }
+
+#[test]
+fn concurrent_windows_preserve_conflicting_autosaves() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("shared.txt");
+    std::fs::write(&path, "initial").unwrap();
+    let first = Document::open(&path).unwrap();
+    let second = first.clone();
+    let start = std::sync::Barrier::new(2);
+    let results = std::thread::scope(|scope| {
+        let write = |mut doc: Document, text: &str| {
+            doc.text = text.to_owned();
+            start.wait();
+            let saved = doc.autosave().is_ok();
+            (doc, saved)
+        };
+        let a = scope.spawn(move || write(first, "Window A"));
+        let b = scope.spawn(move || write(second, "Window B"));
+        [a.join().unwrap(), b.join().unwrap()]
+    });
+    let disk = std::fs::read_to_string(path).unwrap();
+    assert_eq!(results.iter().filter(|(_, saved)| *saved).count(), 1);
+    for (doc, saved) in results {
+        assert_eq!(doc.text == disk, saved);
+        assert_eq!(doc.is_dirty(), !saved);
+    }
+}

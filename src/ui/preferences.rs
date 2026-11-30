@@ -75,10 +75,31 @@ impl Editor {
         key
     }
     pub(super) fn save_recovery(&self) -> std::io::Result<()> {
-        session::write(
-            &session::directory().join("session.ini"),
-            &self.recovery_key(),
-        )
+        let dir = session::directory();
+        let key = self.recovery_key();
+        match self.session_id.borrow().as_deref() {
+            Some(id) => crate::session_catalog::Entry::read(&dir, id)?.write(&dir, &key),
+            None => session::write(&dir.join("session.ini"), &key),
+        }
+    }
+    fn checkpoint(&self) -> std::io::Result<()> {
+        if self.restore.get() && self.is_last_window() {
+            self.final_recovery()?;
+        }
+        Ok(())
+    }
+    pub(super) fn sync_restore_options(&self) {
+        for e in self.windows() {
+            if e.window == self.window {
+                continue;
+            }
+            e.restore.set(self.restore.get());
+            e.autosave.set(self.autosave.get());
+            e.autosave_failed.borrow_mut().clear();
+            e.actions["restore-session"].set_state(&e.restore.get().to_variant());
+            e.actions["enable-autosave"].set_state(&e.autosave.get().to_variant());
+            e.refresh();
+        }
     }
     pub(super) fn save_settings(&self) {
         let key = glib::KeyFile::new();
@@ -130,8 +151,31 @@ impl Editor {
         key.set_string("settings", "language", &self.language.borrow());
         key.set_boolean("settings", "autosave", self.autosave.get());
         key.set_boolean("settings", "restore", self.restore.get());
-        if let Err(e) = session::write(&session::settings_path(), &key) {
+        // A window only writes preferences changed since its own previous save.
+        // Otherwise resizing an older window could undo another window's settings.
+        let merged = session::load_settings().unwrap_or_default();
+        let previous = self.previous_settings.borrow();
+        let mut changed = false;
+        for name in key.keys("settings").expect("settings group").iter() {
+            let value = key.value("settings", name).expect("known key");
+            if previous
+                .as_ref()
+                .and_then(|p| p.value("settings", name).ok())
+                .as_ref()
+                != Some(&value)
+            {
+                merged.set_value("settings", name, &value);
+                changed = true;
+            }
+        }
+        drop(previous);
+        if !changed {
+            return;
+        }
+        if let Err(e) = session::write(&session::settings_path(), &merged) {
             self.show_background_error(&e.to_string());
+        } else {
+            self.previous_settings.replace(Some(key));
         }
     }
     pub(super) fn show_background_error(&self, reason: &str) {
@@ -297,7 +341,7 @@ impl Editor {
     }
     pub(super) fn autosave_now(self: &Rc<Self>) {
         // Snapshot first: even a failed file write leaves recoverable text.
-        if let Err(error) = self.save_recovery() {
+        if let Err(error) = self.checkpoint() {
             self.show_background_error(&error.to_string());
         }
         let tabs: Vec<_> = self
@@ -361,7 +405,7 @@ impl Editor {
             editor.saving.borrow_mut().clear();
             editor.busy.set(false);
             editor.refresh();
-            if let Err(error) = editor.save_recovery() {
+            if let Err(error) = editor.checkpoint() {
                 editor.show_background_error(&error.to_string());
             }
         });
@@ -370,84 +414,86 @@ impl Editor {
         if !self.restore.get() {
             return;
         }
-        let path = session::directory().join("session.ini");
-        if !path.exists() {
-            return;
+        if let Err(error) = self.load_last_session() {
+            // Preserve unreadable recovery data.
+            self.autosave.set(false);
+            self.restore.set(false);
+            self.actions["enable-autosave"].set_state(&false.to_variant());
+            self.actions["restore-session"].set_state(&false.to_variant());
+            self.show_background_error(&error.to_string());
         }
-        let result = (|| -> Result<_, glib::Error> {
-            let key = session::read(&path)?;
-            if key.integer("session", "version")? != 1 {
-                return Err(glib::Error::new(
-                    glib::KeyFileError::InvalidValue,
-                    "Unsupported recovery format",
-                ));
-            }
-            let count = key.integer("session", "count")?;
-            if !(0..=10000).contains(&count) {
-                return Err(glib::Error::new(
-                    glib::KeyFileError::InvalidValue,
-                    "Invalid tab count",
-                ));
-            }
-            let tabs = (0..count)
-                .map(|i| session::recover(&key, &format!("tab-{i}")))
-                .collect::<Result<Vec<_>, _>>()?;
-            Ok((key, tabs))
-        })();
-        match result {
-            Ok((key, tabs)) => {
-                if let Some(folder) =
-                    session::path(&key, "session", "folder").filter(|p| p.is_dir())
-                {
-                    self.load_folder(folder);
-                }
-                let mut ids = Vec::new();
-                for recovered in tabs {
-                    let id = self.add_tab(recovered.document);
-                    let tab = self.tab(id).unwrap();
-                    tab.display_name.replace(recovered.name);
-                    if recovered.viewer {
-                        let e = self.clone();
-                        let path = tab.document.borrow().path.clone();
-                        tab.media.set(true);
-                        if let Some(path) = path {
-                            glib::spawn_future_local(async move {
-                                e.load_viewer(id, path).await;
-                            });
-                        }
-                    }
-                    if let Some(language) = recovered.syntax_language {
-                        tab.source_buffer().set_language(
-                            sourceview5::LanguageManager::default()
-                                .language(&language)
-                                .as_ref(),
-                        );
-                        tab.syntax_detected.set(true);
-                        self.apply_syntax(&tab);
-                    }
-                    if recovered.unsupported {
-                        tab.mark_unsupported(&self.strings);
-                    }
-                    let buffer = tab.view.buffer();
-                    buffer.place_cursor(
-                        &buffer.iter_at_offset(recovered.cursor.clamp(0, buffer.char_count())),
-                    );
-                    ids.push(id);
-                }
-                if let Some(id) =
-                    ids.get(key.integer("session", "active").unwrap_or(0).max(0) as usize)
-                {
-                    self.select(*id);
-                }
-            }
-            Err(error) => {
-                // Preserve unreadable data: no background overwrite of this snapshot.
-                self.autosave.set(false);
-                self.restore.set(false);
-                self.actions["enable-autosave"].set_state(&false.to_variant());
-                self.actions["restore-session"].set_state(&false.to_variant());
-                self.show_background_error(&error.to_string());
+    }
+
+    pub(super) fn decode_snapshot(
+        key: &glib::KeyFile,
+    ) -> Result<Vec<session::Recovered>, glib::Error> {
+        if key.integer("session", "version")? != 1 {
+            return Err(glib::Error::new(
+                glib::KeyFileError::InvalidValue,
+                "Unsupported recovery format",
+            ));
+        }
+        let count = key.integer("session", "count")?;
+        if !(0..=10000).contains(&count) {
+            return Err(glib::Error::new(
+                glib::KeyFileError::InvalidValue,
+                "Invalid tab count",
+            ));
+        }
+        (0..count)
+            .map(|i| session::recover(key, &format!("tab-{i}")))
+            .collect()
+    }
+    pub(super) fn apply_snapshot(
+        self: &Rc<Self>,
+        key: &glib::KeyFile,
+        tabs: Vec<session::Recovered>,
+    ) {
+        // All incoming documents were validated before changing the current window.
+        self.clear_workspace();
+        if let Some(folder) = session::path(&key, "session", "folder").filter(|p| p.is_dir()) {
+            self.load_folder(folder);
+        }
+        let mut ids = Vec::new();
+        for recovered in tabs {
+            let id = self.add_recovered(recovered);
+            ids.push(id);
+        }
+        if let Some(id) = ids.get(key.integer("session", "active").unwrap_or(0).max(0) as usize) {
+            self.select(*id);
+        }
+        if self.tabs.borrow().is_empty() {
+            self.add_tab(Document::default());
+        }
+    }
+    pub(super) fn add_recovered(self: &Rc<Self>, recovered: session::Recovered) -> u64 {
+        let id = self.add_tab(recovered.document);
+        let tab = self.tab(id).unwrap();
+        tab.display_name.replace(recovered.name);
+        if recovered.viewer {
+            let e = self.clone();
+            let path = tab.document.borrow().path.clone();
+            tab.media.set(true);
+            if let Some(path) = path {
+                glib::spawn_future_local(async move {
+                    e.load_viewer(id, path).await;
+                });
             }
         }
+        if let Some(language) = recovered.syntax_language {
+            tab.source_buffer().set_language(
+                sourceview5::LanguageManager::default()
+                    .language(&language)
+                    .as_ref(),
+            );
+            tab.syntax_detected.set(true);
+            self.apply_syntax(&tab);
+        }
+        if recovered.unsupported {
+            tab.mark_unsupported(&self.strings);
+        }
+        let buffer = tab.view.buffer();
+        buffer.place_cursor(&buffer.iter_at_offset(recovered.cursor.clamp(0, buffer.char_count())));
+        id
     }
 }

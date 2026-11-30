@@ -1,5 +1,30 @@
-# Development Notes — Leditor 1.10.1-alpha
+# Development Notes — Leditor 1.11.0-alpha
 
+
+## 1.11.0-alpha integration
+
+- Each GTK application activation creates an editor window. A weak registry of
+  live window controllers distinguishes the first launch, additional windows
+  and the last close. GTK forwards subsequent desktop launches. When a session
+  bus is unavailable, `activation.rs` forwards window requests using a per-user
+  file lock and a GIO directory monitor.
+- `ui/sessions.rs` implements the Sessions menu and searchable management dialog.
+  A named session has one owner at a time. Opening it again presents that owner.
+  Moving a tab transfers its document, dirty state, display mode and cursor.
+  The destination creates a fresh editing buffer. Native undo history and live
+  terminal processes are outside the saved session format.
+- `session_catalog.rs` locates self-contained named snapshots by UUID. Each
+  snapshot holds its own name and last-opened time. Renaming preserves the
+  identity. `startup.ini` selects a snapshot for startup. Missing named files
+  fall back to the legacy global `session.ini`. On Windows, GLib selects the
+  per-user data directory.
+- Recovery uses the existing atomic file replacement and document conflict
+  checks. Background workspace checkpoints are written when one window remains.
+  Closing other windows uses the existing save, discard and cancel prompts.
+  Switching sessions with restoration disabled also prompts for dirty documents.
+  Autosave checks and document writes are serialized across editing windows.
+- The release adds no dependencies or keyboard shortcuts. English, Brazilian
+  Portuguese and Spanish include all new menu and dialog strings.
 
 ## 1.10.1-alpha integration
 

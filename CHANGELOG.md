@@ -1,5 +1,16 @@
 # Changelog
 
+## [1.11.0-alpha] — 2026-11-30
+
+- Added independent editor windows and a document-tab action to move the
+  current editing contents into a new window.
+- Startup restores the last closed window when session restoration is enabled.
+  Other windows open empty and prompt before discarding unsaved documents.
+- Added named sessions, Save As, global fallback, ten recent sessions and a
+  searchable manager with open, rename, duplicate and delete actions.
+- Existing global session files remain compatible. Named sessions can be backed
+  up separately.
+
 ## [1.10.1-alpha] — 2026-11-22
 
 - Unified the document and terminal tab styles and compacted the terminal tab bar.

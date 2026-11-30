@@ -494,7 +494,9 @@ fn version_one_features(editor: &Rc<Editor>, root: &std::path::Path) {
     assert!(target.emit_by_name::<bool>(
         "drop",
         &[
-            &glib::BoxedValue(format!("leditor-tab:{}", duplicate.id).to_value()),
+            &glib::BoxedValue(
+                format!("leditor-tab:{}:{}", editor.window.id(), duplicate.id).to_value()
+            ),
             &0.0f64,
             &0.0f64
         ]
@@ -808,11 +810,13 @@ fn version_150_syntax_media_and_save_all() {
     // Menus are in the requested order, with translated labels and all languages.
     for locale in ["en-US", "pt-BR", "es"] {
         let strings = I18n::new(locale);
-        let (menu, _) = menu::build(&gtk::ApplicationWindow::new(&app), &strings);
-        assert_eq!(menu.n_items(), 5);
-        for (i, name) in ["file", "edit", "view", "window", "other"]
-            .iter()
-            .enumerate()
+        let (menu, _, _) = menu::build(&gtk::ApplicationWindow::new(&app), &strings);
+        assert_eq!(menu.n_items(), 7);
+        for (i, name) in [
+            "file", "edit", "view", "window", "sessions", "terminal", "other",
+        ]
+        .iter()
+        .enumerate()
         {
             assert_eq!(
                 menu.item_attribute_value(i as i32, "label", None)
@@ -1013,6 +1017,7 @@ fn version_150_syntax_media_and_save_all() {
     e.autosave.set(true);
     e.save_settings();
     e.save_recovery().unwrap();
+    e.window.destroy();
     let restored = create(&app);
     pump_until(|| {
         restored
@@ -1758,3 +1763,6 @@ fn integrated_terminal_sessions() {
     assert!(!editor.actions["terminal-close"].is_enabled());
     editor.window.destroy();
 }
+
+#[path = "ui_sessions_tests.rs"]
+mod session_windows;

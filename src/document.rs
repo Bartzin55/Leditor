@@ -44,12 +44,16 @@ pub struct Document {
     crlf: bool,
 }
 
+// Two windows can edit the same file. Keep the comparison and atomic replace
+// together across concurrent autosave workers in this application.
+static SAVE_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
 impl Document {
     pub fn autosave(&mut self) -> io::Result<()> {
         let path = self
             .path
             .clone()
             .ok_or_else(|| io::Error::other("Untitled document"))?;
+        let _guard = SAVE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         let disk = Self::open(&path).map_err(|e| io::Error::other(e.to_string()))?;
         if disk.saved_text != self.saved_text || disk.bom != self.bom || disk.crlf != self.crlf {
             return Err(io::Error::other(format!(
@@ -57,7 +61,7 @@ impl Document {
                 path.display()
             )));
         }
-        self.save_to(&path)
+        self.write_file(&path)
     }
     pub fn accept_saved_snapshot(&mut self, saved: &Self) {
         self.saved_text.clone_from(&saved.saved_text);
@@ -145,6 +149,10 @@ impl Document {
     /// Writes a sibling temporary file, flushes it, then atomically replaces the target.
     /// State is committed only after success. Existing symlinks retain their identity.
     pub fn save_to(&mut self, path: &Path) -> io::Result<()> {
+        let _guard = SAVE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        self.write_file(path)
+    }
+    fn write_file(&mut self, path: &Path) -> io::Result<()> {
         let target = if path.is_symlink() {
             fs::canonicalize(path)?
         } else {

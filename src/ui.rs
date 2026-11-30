@@ -23,6 +23,7 @@ mod read_only;
 #[path = "ui_resize_tests.rs"]
 mod resize_tests;
 mod search;
+mod sessions;
 mod syntax;
 #[path = "ui/tab_actions.rs"]
 mod tab_actions;
@@ -43,9 +44,13 @@ enum Intent {
     SaveAs(u64),
     SaveAll,
     Quit,
+    Session(sessions::Command),
     Operation(Operation),
 }
 struct Editor {
+    session_id: RefCell<Option<String>>,
+    recent_menu: gio::Menu,
+    previous_settings: RefCell<Option<glib::KeyFile>>,
     terminal: terminal_panel::Panel,
     only_view: Cell<bool>,
     internet_disabled: Cell<bool>,
@@ -108,25 +113,26 @@ struct Editor {
     file_choices: RefCell<std::collections::VecDeque<(bool, Option<PathBuf>)>>,
 }
 pub fn build(application: &gtk::Application) {
-    if let Some(window) = application.active_window() {
-        window.present();
-    } else {
-        create(application);
-    }
+    create(application);
 }
 fn create(application: &gtk::Application) -> Rc<Editor> {
+    let first = sessions::editors(application).is_empty();
     // Loads GtkSourceView's native CSS and translations, including the
     // completion popover's sizing rules. GTK is initialized by this point.
     sourceview5::init();
     crate::app_icon::register();
-    let css = gtk::CssProvider::new();
-    css.load_from_string(include_str!("style.css"));
-    if let Some(display) = gtk::gdk::Display::default() {
-        gtk::style_context_add_provider_for_display(
-            &display,
-            &css,
-            gtk::STYLE_PROVIDER_PRIORITY_APPLICATION,
-        );
+    // A display provider is shared by every editor on this GTK thread.
+    thread_local! {
+        static THEME_STYLE: gtk::CssProvider = {
+            let base = gtk::CssProvider::new();
+            base.load_from_string(include_str!("style.css"));
+            let theme = gtk::CssProvider::new();
+            if let Some(display) = gtk::gdk::Display::default() {
+                gtk::style_context_add_provider_for_display(&display,&base,gtk::STYLE_PROVIDER_PRIORITY_APPLICATION);
+                gtk::style_context_add_provider_for_display(&display,&theme,gtk::STYLE_PROVIDER_PRIORITY_APPLICATION + 2);
+            }
+            theme
+        };
     }
     let strings = I18n::default();
     let window = gtk::ApplicationWindow::builder()
@@ -136,7 +142,7 @@ fn create(application: &gtk::Application) -> Rc<Editor> {
         .default_height(720)
         .build();
     let root = gtk::Box::new(gtk::Orientation::Vertical, 0);
-    let (model, actions) = menu::build(&window, &strings);
+    let (model, actions, recent_menu) = menu::build(&window, &strings);
     for shortcut in SHORTCUTS {
         application
             .set_accels_for_action(&format!("win.{}", shortcut.action), shortcut.accelerators);
@@ -229,6 +235,9 @@ fn create(application: &gtk::Application) -> Rc<Editor> {
     root.append(&notice);
     window.set_child(Some(&root));
     let editor = Rc::new(Editor {
+        session_id: RefCell::new(None),
+        previous_settings: RefCell::new(None),
+        recent_menu,
         terminal,
         only_view: Cell::new(false),
         internet_disabled: Cell::new(false),
@@ -260,7 +269,7 @@ fn create(application: &gtk::Application) -> Rc<Editor> {
         auto_indent: Cell::new(true),
         indent_guides: Cell::new(false),
         language: RefCell::new(strings.language().to_owned()),
-        theme_css: gtk::CssProvider::new(),
+        theme_css: THEME_STYLE.with(Clone::clone),
         paned,
         window,
         explorer,
@@ -290,11 +299,20 @@ fn create(application: &gtk::Application) -> Rc<Editor> {
         #[cfg(test)]
         file_choices: RefCell::new(std::collections::VecDeque::new()),
     });
+    sessions::register(&editor);
     for (&name, action) in &editor.actions {
         let weak = Rc::downgrade(&editor);
         action.connect_activate(move |action, value| {
             if let Some(editor) = weak.upgrade() {
                 if editor.busy.get() {
+                    return;
+                }
+                if name == "session-open" {
+                    if let Some(id) = value.and_then(|v| v.str()) {
+                        editor.request(Intent::Session(sessions::Command::Open(Some(
+                            id.to_owned(),
+                        ))));
+                    }
                     return;
                 }
                 if name == "input-method" {
@@ -322,8 +340,13 @@ fn create(application: &gtk::Application) -> Rc<Editor> {
                         .and_then(|v| v.str())
                         .filter(|v| ["system", "light", "dark"].contains(v))
                     {
-                        editor.theme.replace(value.into());
-                        editor.apply_theme();
+                        let windows = editor.windows();
+                        for e in &windows {
+                            e.theme.replace(value.into());
+                        }
+                        for e in windows {
+                            e.apply_theme();
+                        }
                         editor.save_settings();
                     }
                     return;
@@ -357,7 +380,10 @@ fn create(application: &gtk::Application) -> Rc<Editor> {
     editor.setup_explorer();
     editor.setup_preferences();
     let explorer_visible = editor.explorer.panel.is_visible();
-    editor.restore_startup();
+    if first {
+        editor.restore_startup();
+    }
+    editor.update_recent();
     editor.explorer.panel.set_visible(explorer_visible);
     editor.explorer.reveal.set_visible(!explorer_visible);
     editor.actions["show-explorer"].set_state(&explorer_visible.to_variant());
@@ -384,6 +410,16 @@ impl Editor {
             return;
         }
         match name {
+            "new-window" => {
+                if let Some(app) = self.window.application() {
+                    create(&app);
+                }
+            }
+            "session-save" | "session-save-as" => self.request(Intent::Session(
+                sessions::Command::Save(name == "session-save-as"),
+            )),
+            "session-close" => self.request(Intent::Session(sessions::Command::Open(None))),
+            "session-manage" => self.request(Intent::Session(sessions::Command::Manage)),
             "only-view" => self.toggle_only_view(),
             "disable-internet" => {
                 self.internet_disabled.set(!self.internet_disabled.get());
@@ -470,12 +506,14 @@ impl Editor {
                     self.restore.set(false);
                     self.actions["restore-session"].set_state(&false.to_variant());
                 }
+                self.sync_restore_options();
                 self.save_settings();
                 self.refresh();
             }
             "restore-session" => {
                 self.restore.set(self.autosave.get() && !self.restore.get());
                 action.set_state(&self.restore.get().to_variant());
+                self.sync_restore_options();
                 self.save_settings();
                 self.refresh();
             }
@@ -721,6 +759,7 @@ impl Editor {
             let enabled = match name {
                 "insert-above" if self.search.bar.is_visible() => false,
                 "line-numbers" | "show-explorer" if self.focus_mode.get() => false,
+                "session-close" => self.session_id.borrow().is_some(),
                 "restore-session" => self.autosave.get(),
                 "close" => current.is_some(),
                 "terminal-close" => self.terminal.book.is_visible(),
@@ -802,6 +841,11 @@ impl Editor {
     async fn run(self: &Rc<Self>, intent: Intent) {
         let save_as = matches!(intent, Intent::SaveAs(_));
         match intent {
+            Intent::Session(command) => {
+                if let Err(e) = self.session_command(command).await {
+                    self.error(&e.to_string()).await;
+                }
+            }
             Intent::Operation(operation) => self.run_operation(operation).await,
             Intent::New => {
                 self.add_tab(Document::default());
@@ -846,7 +890,7 @@ impl Editor {
                 {
                     return;
                 }
-                if self.restore.get() {
+                if self.restore.get() && self.is_last_window() {
                     // Flush pending named-file edits before saving the final session.
                     // Untitled documents and write failures remain in recovery data.
                     if let Err(error) = self.save_recovery() {
@@ -875,14 +919,16 @@ impl Editor {
                             }
                         }
                     }
-                    match self.save_recovery() {
-                        Ok(()) => {
-                            self.window.destroy();
-                            return;
-                        }
-                        Err(error) => {
-                            self.error(&error.to_string()).await;
-                            return;
+                    if self.restore.get() && self.is_last_window() {
+                        match self.final_recovery() {
+                            Ok(()) => {
+                                self.window.destroy();
+                                return;
+                            }
+                            Err(error) => {
+                                self.error(&error.to_string()).await;
+                                return;
+                            }
                         }
                     }
                 }
@@ -891,6 +937,12 @@ impl Editor {
                 let tabs = self.tabs.borrow().clone();
                 for tab in tabs {
                     if !self.confirm_close(&tab).await {
+                        return;
+                    }
+                }
+                if self.restore.get() && self.is_last_window() {
+                    if let Err(e) = self.final_recovery() {
+                        self.error(&e.to_string()).await;
                         return;
                     }
                 }
@@ -963,7 +1015,12 @@ impl Editor {
                 }
             },
         };
-        if self.open_tab(&path, Some(tab.id)).is_some() {
+        let shared = self
+            .windows()
+            .iter()
+            .any(|e| e.window != self.window && e.open_tab(&path, None).is_some());
+        let same_file = current.as_ref().is_some_and(|p| same_path(p, &path));
+        if self.open_tab(&path, Some(tab.id)).is_some() || (shared && !same_file) {
             self.error(&self.strings.text("destination-open")).await;
             return false;
         }
@@ -972,7 +1029,11 @@ impl Editor {
         self.trim_for_save(tab, false);
         let mut snapshot = tab.document.borrow().clone();
         let result = gio::spawn_blocking(move || {
-            snapshot.save_to(&path)?;
+            if shared {
+                snapshot.autosave()?;
+            } else {
+                snapshot.save_to(&path)?;
+            }
             Ok::<_, std::io::Error>(snapshot)
         })
         .await;

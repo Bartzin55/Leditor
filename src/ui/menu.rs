@@ -3,14 +3,20 @@ use super::*;
 pub(super) fn build(
     window: &gtk::ApplicationWindow,
     strings: &I18n,
-) -> (gio::Menu, BTreeMap<&'static str, gio::SimpleAction>) {
+) -> (
+    gio::Menu,
+    BTreeMap<&'static str, gio::SimpleAction>,
+    gio::Menu,
+) {
     let model = gio::Menu::new();
+    let recent = gio::Menu::new();
     let mut actions = BTreeMap::new();
     for (menu_name, entries) in [
         (
             "file",
             vec![
                 "new",
+                "new-window",
                 "open",
                 "close",
                 "new-folder",
@@ -68,6 +74,16 @@ pub(super) fn build(
             vec!["minimap", "focus", "line-numbers", "show-explorer", "theme"],
         ),
         (
+            "sessions",
+            vec![
+                "session-save",
+                "session-save-as",
+                "session-close",
+                "session-recent",
+                "session-manage",
+            ],
+        ),
+        (
             "terminal",
             vec!["terminal-new", "terminal-close", "terminal-show"],
         ),
@@ -89,6 +105,10 @@ pub(super) fn build(
         let indentation = gio::Menu::new();
         let syntax = gio::Menu::new();
         for name in entries {
+            if name == "session-recent" {
+                submenu.append_submenu(Some(&strings.text(name)), &recent);
+                continue;
+            }
             let action = match name {
                 "theme" | "syntax-language" | "input-method" => gio::SimpleAction::new_stateful(
                     name,
@@ -197,5 +217,8 @@ pub(super) fn build(
         window.add_action(&action);
         actions.insert(name, action);
     }
-    (model, actions)
+    let action = gio::SimpleAction::new("session-open", Some(glib::VariantTy::STRING));
+    window.add_action(&action);
+    actions.insert("session-open", action);
+    (model, actions, recent)
 }

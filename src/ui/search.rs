@@ -77,6 +77,12 @@ impl SearchBar {
 }
 impl Editor {
     pub(super) fn setup_search(self: &Rc<Self>) {
+        let weak = Rc::downgrade(self);
+        self.window.connect_is_active_notify(move |_| {
+            if let Some(e) = weak.upgrade() {
+                e.sync_search_accelerator();
+            }
+        });
         // Capture before accelerators or TextView can insert a line.
         let keys = gtk::EventControllerKey::new();
         keys.set_propagation_phase(gtk::PropagationPhase::Capture);
@@ -171,6 +177,20 @@ impl Editor {
             entry.add_controller(keys);
         }
     }
+    fn sync_search_accelerator(&self) {
+        if self.window.is_active() {
+            if let Some(app) = self.window.application() {
+                app.set_accels_for_action(
+                    "win.insert-above",
+                    if self.search.bar.is_visible() {
+                        &[]
+                    } else {
+                        &["<Shift>Return"]
+                    },
+                );
+            }
+        }
+    }
     pub(super) fn open_search(&self) {
         if !self
             .current()
@@ -184,18 +204,14 @@ impl Editor {
         self.search.case.set_active(false);
         self.search.bar.set_visible(true);
         self.actions["insert-above"].set_enabled(false);
-        if let Some(app) = self.window.application() {
-            app.set_accels_for_action("win.insert-above", &[]);
-        }
+        self.sync_search_accelerator();
         self.refresh_search();
         self.paint_current_match(true);
         self.search.find.grab_focus();
     }
     pub(super) fn close_search(&self) {
         self.search.bar.set_visible(false);
-        if let Some(app) = self.window.application() {
-            app.set_accels_for_action("win.insert-above", &["<Shift>Return"]);
-        }
+        self.sync_search_accelerator();
         self.refresh();
         self.clear_search_tags();
         self.search.matches.borrow_mut().clear();
@@ -577,6 +593,7 @@ mod tests {
                     .unwrap()
                     .downcast::<gtk::EventControllerMotion>()
                     .ok()
+                    .filter(|c| c.propagation_phase() == gtk::PropagationPhase::Bubble)
             })
             .unwrap();
         motion.emit_by_name::<()>("motion", &[&1.0f64, &1.0f64]);

@@ -37,6 +37,7 @@ impl Editor {
                     return;
                 }
                 let mut items = vec![
+                    ("tab-new-window", Operation::TabWindow(id)),
                     ("close", Operation::CloseTab(id)),
                     ("close-all", Operation::CloseAll),
                 ];
@@ -63,7 +64,7 @@ impl Editor {
                 return None;
             }
             Some(gtk::gdk::ContentProvider::for_value(
-                &format!("leditor-tab:{id}").to_value(),
+                &format!("leditor-tab:{}:{id}", e.window.id()).to_value(),
             ))
         });
         let header = tab.header.downgrade();
@@ -109,7 +110,7 @@ impl Editor {
                 return false;
             };
             let Some(source) = value
-                .strip_prefix("leditor-tab:")
+                .strip_prefix(&format!("leditor-tab:{}:", e.window.id()))
                 .and_then(|v| v.parse::<u64>().ok())
             else {
                 return false;

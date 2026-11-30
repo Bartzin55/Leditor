@@ -25,6 +25,7 @@ pub(super) enum Operation {
     DuplicateEntry(PathBuf),
     CloseAll,
     CloseTab(u64),
+    TabWindow(u64),
     SaveTab(u64, bool),
 }
 pub(super) struct Explorer {
@@ -514,7 +515,7 @@ impl Editor {
     // GtkAlertDialog has no text-entry API. Keep the small GTK Dialog boundary
     // until GTK provides a replacement, without adding libadwaita on Windows.
     #[allow(deprecated)]
-    async fn name_dialog(&self, title: &str, initial: &str) -> Option<String> {
+    pub(super) async fn name_dialog(&self, title: &str, initial: &str) -> Option<String> {
         let dialog = gtk::Dialog::builder()
             .transient_for(&self.window)
             .modal(true)
@@ -671,6 +672,7 @@ impl Editor {
     }
     pub(super) async fn run_operation(self: &Rc<Self>, operation: Operation) {
         match operation {
+            Operation::TabWindow(id) => self.move_to_window(id),
             Operation::CloseTab(id) => {
                 if let Some(tab) = self.tab(id) {
                     if self.confirm_close(&tab).await {

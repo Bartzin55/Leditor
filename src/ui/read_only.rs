@@ -8,10 +8,17 @@ impl Editor {
         for tab in self.tabs.borrow().iter() {
             tab.view.completion().hide();
         }
+        self.presentation_changed();
+    }
+    pub(super) fn presentation_changed(&self) {
         self.refresh();
         if self.current().is_some_and(|tab| tab.is_preview()) {
-            self.close_search();
-            self.close_goto();
+            if self.search.bar.is_visible() {
+                self.close_search();
+            }
+            if self.goto.bar.is_visible() {
+                self.close_goto();
+            }
         }
         if let Some(tab) = self.current() {
             if tab.is_preview() {
@@ -24,6 +31,15 @@ impl Editor {
     }
     pub(super) fn refresh_read_only(&self) {
         let active = self.only_view.get();
+        self.actions["md-live"].set_state(&self.live.get().to_variant());
+        let resource = if self.live.get() {
+            "/io/github/leditor/Leditor/icons/md-live.png"
+        } else {
+            "/io/github/leditor/Leditor/icons/md-source.png"
+        };
+        if self.live_icon.resource().as_deref() != Some(resource) {
+            self.live_icon.set_resource(Some(resource));
+        }
         self.view_button.set_icon_name(if active {
             "document-edit-symbolic"
         } else {
@@ -39,7 +55,10 @@ impl Editor {
             .update_property(&[gtk::accessible::Property::Label(&tooltip)]);
         for tab in self.tabs.borrow().iter() {
             let path = tab.document.borrow().path.clone();
-            let markdown = active && tab.is_text() && crate::markdown::is_markdown(path.as_deref());
+            let render =
+                self.live.get() && tab.is_text() && crate::markdown::is_markdown(path.as_deref());
+            tab.live_state.set_enabled(self, tab, render && !active);
+            let markdown = active && render;
             if markdown {
                 let rebuild = tab.preview.borrow().as_ref().is_none_or(|preview| {
                     preview.source_path != path

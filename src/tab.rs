@@ -9,6 +9,7 @@ use std::{
 
 /// IDs, rather than filenames or notebook positions, identify independent tabs.
 pub struct Tab {
+    pub live_state: crate::ui::markdown_live::Live,
     pub preview: RefCell<Option<crate::markdown::MarkdownPreview>>,
     pub edit_position: Cell<(f64, f64)>,
     pub id: u64,
@@ -84,6 +85,7 @@ impl Tab {
         header.append(&select);
         header.append(&close);
         let tab = Rc::new(Self {
+            live_state: Default::default(),
             preview: RefCell::new(None),
             edit_position: Cell::new((0.0, 0.0)),
             id,

@@ -1,4 +1,20 @@
-# Validation — Leditor 1.11.0-alpha
+# Validation — Leditor 1.12.0-alpha
+
+2026-12-02. Built from 1.11.0-alpha, commit `8794771703acc35a44653b4fe9305138e43ff41e`.
+
+| Check | Result |
+| --- | --- |
+| Linux x86_64, locked offline build and all-targets Cargo check | Passed |
+| Default `cargo test --locked --offline` under X11 | 46 passed, 15 optional tests skipped by default |
+| Five optional graphical tests, run individually | Passed under Xvfb and Openbox |
+| Windows x86_64 GNU Cargo check | Passed using host GTK pkg-config metadata |
+| Rust formatting, patch whitespace and Bash installer syntax | Passed |
+
+The new graphical test exercised all four combinations of live rendering and read-only mode. It clicked a rendered table to reveal its Markdown, checked accented text and combined emphasis, saved a live document and compared the exact contents on disk. It tested undo, empty formatting markers, keyboard commands, the 2 × 2 table shortcut and the 10 × 10 grid action. Other graphical tests covered the existing reading view, local and HTTP images, clipboard, find/replace, minimap, and image sizing under zoom. English, Portuguese and Spanish catalog consistency is included in the default suite.
+
+Ten optional tests were not run. GTK/GDK emitted layout and frame timing warnings during optional regression tests. Performance on very large Markdown documents was not benchmarked. Complex blocks expose their Markdown source while being edited. Windows checking covered Rust types and the resource build step only. Native Windows linking, GUI, installer execution and Wayland behavior were not exercised here.
+
+## Previous validation — Leditor 1.11.0-alpha
 
 2026-11-30. Source base: published 1.10.1-alpha, commit
 `783a825e40d7008a8e826c167592d1db0d94751d`.

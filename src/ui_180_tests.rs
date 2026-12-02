@@ -81,6 +81,7 @@ fn version_180_preview_read_only_input_and_duplicate() {
     assert!(b.can_undo());
     e.minimap.set(true);
     e.trim_trailing.set(true);
+    toggle(&e, "md-live");
     e.open_search();
     e.view_button.emit_clicked();
     assert!(e.only_view.get());

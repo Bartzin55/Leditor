@@ -16,6 +16,8 @@ mod enhancements;
 mod focus;
 mod goto;
 mod markdown_actions;
+mod markdown_edit;
+pub(crate) mod markdown_live;
 mod menu;
 mod preferences;
 mod read_only;
@@ -52,6 +54,8 @@ struct Editor {
     recent_menu: gio::Menu,
     previous_settings: RefCell<Option<glib::KeyFile>>,
     terminal: terminal_panel::Panel,
+    live: Cell<bool>,
+    live_icon: gtk::Image,
     only_view: Cell<bool>,
     internet_disabled: Cell<bool>,
     toolbar: gtk::Box,
@@ -107,7 +111,7 @@ struct Editor {
     language: RefCell<String>,
     theme_css: gtk::CssProvider,
     paned: gtk::Paned,
-    strings: I18n,
+    strings: Rc<I18n>,
     actions: BTreeMap<&'static str, gio::SimpleAction>,
     #[cfg(test)]
     file_choices: RefCell<std::collections::VecDeque<(bool, Option<PathBuf>)>>,
@@ -134,7 +138,7 @@ fn create(application: &gtk::Application) -> Rc<Editor> {
             theme
         };
     }
-    let strings = I18n::default();
+    let strings = Rc::new(I18n::default());
     let window = gtk::ApplicationWindow::builder()
         .application(application)
         .title("Leditor")
@@ -172,6 +176,15 @@ fn create(application: &gtk::Application) -> Rc<Editor> {
     view_button.add_css_class("flat");
     view_button.set_action_name(Some("win.only-view"));
     toolbar.append(&view_button);
+    let live_icon = gtk::Image::new();
+    live_icon.set_pixel_size(24);
+    let live_button = gtk::Button::builder()
+        .child(&live_icon)
+        .action_name("win.md-live")
+        .tooltip_text(strings.text("md-live"))
+        .build();
+    live_button.add_css_class("flat");
+    toolbar.append(&live_button);
     let terminal_button = gtk::ToggleButton::builder()
         .icon_name("utilities-terminal-symbolic")
         .build();
@@ -239,6 +252,8 @@ fn create(application: &gtk::Application) -> Rc<Editor> {
         previous_settings: RefCell::new(None),
         recent_menu,
         terminal,
+        live: Cell::new(false),
+        live_icon,
         only_view: Cell::new(false),
         internet_disabled: Cell::new(false),
         toolbar,
@@ -374,6 +389,7 @@ fn create(application: &gtk::Application) -> Rc<Editor> {
         }
     });
     editor.setup_terminal();
+    editor.setup_table_picker();
     editor.setup_search();
     editor.setup_goto();
     editor.setup_focus(&root);
@@ -420,6 +436,11 @@ impl Editor {
             )),
             "session-close" => self.request(Intent::Session(sessions::Command::Open(None))),
             "session-manage" => self.request(Intent::Session(sessions::Command::Manage)),
+            "md-live" => {
+                self.live.set(!self.live.get());
+                self.presentation_changed();
+            }
+            name if name.starts_with("md-") => self.markdown_format(name, 2, 2),
             "only-view" => self.toggle_only_view(),
             "disable-internet" => {
                 self.internet_disabled.set(!self.internet_disabled.get());
@@ -654,6 +675,14 @@ impl Editor {
         });
         tab.content.add_controller(scroll);
         self.setup_markdown_input(&tab);
+        for adjustment in [tab.scroll.hadjustment(), tab.scroll.vadjustment()] {
+            let weak = Rc::downgrade(&tab);
+            adjustment.connect_changed(move |_| {
+                if let Some(tab) = weak.upgrade() {
+                    tab.live_state.layout(&tab);
+                }
+            });
+        }
         tab.set_wrap(self.wrap.get());
         tab.view
             .set_line_numbers(self.line_numbers.get() && !self.focus_mode.get());
@@ -677,6 +706,7 @@ impl Editor {
             if let Some(editor) = weak.upgrade() {
                 if let Some(tab) = editor.tab(id) {
                     tab.synchronize();
+                    tab.live_state.schedule(&tab, &editor.strings);
                     if editor.active.get() == Some(id) {
                         editor.refresh_search();
                     }
@@ -695,9 +725,14 @@ impl Editor {
                 });
         }
         let weak = Rc::downgrade(self);
-        tab.view.buffer().connect_mark_set(move |_, _, _| {
+        tab.view.buffer().connect_mark_set(move |_, _, mark| {
             if let Some(e) = weak.upgrade() {
                 e.update_footer();
+                if matches!(mark.name().as_deref(), Some("insert" | "selection_bound")) {
+                    if let Some(t) = e.tab(id) {
+                        t.live_state.schedule(&t, &e.strings);
+                    }
+                }
                 e.search_cursor_changed();
                 e.refresh_sort_actions();
             }
@@ -757,6 +792,12 @@ impl Editor {
         self.window.set_title(Some(&title));
         for (&name, action) in &self.actions {
             let enabled = match name {
+                name if name.starts_with("md-") => {
+                    current.as_ref().is_some_and(|t| {
+                        t.is_text()
+                            && crate::markdown::is_markdown(t.document.borrow().path.as_deref())
+                    }) && (name == "md-live" || !self.only_view.get())
+                }
                 "insert-above" if self.search.bar.is_visible() => false,
                 "line-numbers" | "show-explorer" if self.focus_mode.get() => false,
                 "session-close" => self.session_id.borrow().is_some(),

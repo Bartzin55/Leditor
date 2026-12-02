@@ -7,6 +7,96 @@ pub struct Shortcut {
 }
 pub const SHORTCUTS: &[Shortcut] = &[
     Shortcut {
+        action: "md-table",
+        label: "md-table",
+        accelerators: &["<Primary><Shift>t"],
+        display: "Ctrl+Shift+T",
+    },
+    Shortcut {
+        action: "md-rule",
+        label: "md-rule",
+        accelerators: &["<Primary><Shift>minus", "<Primary>underscore"],
+        display: "Ctrl+Shift+-",
+    },
+    Shortcut {
+        action: "md-task",
+        label: "md-task",
+        accelerators: &["<Primary>q"],
+        display: "Ctrl+Q",
+    },
+    Shortcut {
+        action: "md-fence",
+        label: "md-fence",
+        accelerators: &["<Primary><Shift>e"],
+        display: "Ctrl+Shift+E",
+    },
+    Shortcut {
+        action: "md-code",
+        label: "md-code",
+        accelerators: &["<Primary>e"],
+        display: "Ctrl+E",
+    },
+    Shortcut {
+        action: "md-highlight",
+        label: "md-highlight",
+        accelerators: &["<Primary>h"],
+        display: "Ctrl+H",
+    },
+    Shortcut {
+        action: "md-strike",
+        label: "md-strike",
+        accelerators: &["<Primary>u"],
+        display: "Ctrl+U",
+    },
+    Shortcut {
+        action: "md-italic",
+        label: "md-italic",
+        accelerators: &["<Primary>i"],
+        display: "Ctrl+I",
+    },
+    Shortcut {
+        action: "md-bold",
+        label: "md-bold",
+        accelerators: &["<Primary>b"],
+        display: "Ctrl+B",
+    },
+    Shortcut {
+        action: "md-h6",
+        label: "md-h6",
+        accelerators: &["<Primary>6"],
+        display: "Ctrl+6",
+    },
+    Shortcut {
+        action: "md-h5",
+        label: "md-h5",
+        accelerators: &["<Primary>5"],
+        display: "Ctrl+5",
+    },
+    Shortcut {
+        action: "md-h4",
+        label: "md-h4",
+        accelerators: &["<Primary>4"],
+        display: "Ctrl+4",
+    },
+    Shortcut {
+        action: "md-h3",
+        label: "md-h3",
+        accelerators: &["<Primary>3"],
+        display: "Ctrl+3",
+    },
+    Shortcut {
+        action: "md-h2",
+        label: "md-h2",
+        accelerators: &["<Primary>2"],
+        display: "Ctrl+2",
+    },
+    Shortcut {
+        action: "md-h1",
+        label: "md-h1",
+        accelerators: &["<Primary>1"],
+        display: "Ctrl+1",
+    },
+    Shortcut {
         action: "terminal-new",
         label: "terminal-new",
         accelerators: &["<Primary>t"],
@@ -25,8 +115,8 @@ pub const SHORTCUTS: &[Shortcut] = &[
         display: "Alt+Del",
     },
     Shortcut {
-        action: "minimap",
-        label: "minimap",
+        action: "md-live",
+        label: "md-live",
         accelerators: &["<Primary>m"],
         display: "Ctrl+M",
     },
@@ -117,8 +207,8 @@ pub const SHORTCUTS: &[Shortcut] = &[
     Shortcut {
         action: "show-explorer",
         label: "show-explorer",
-        accelerators: &["<Primary>b"],
-        display: "Ctrl+B",
+        accelerators: &["<Primary>d"],
+        display: "Ctrl+D",
     },
     Shortcut {
         action: "new",

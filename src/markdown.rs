@@ -23,7 +23,7 @@ pub fn is_markdown(path: Option<&Path>) -> bool {
     path.and_then(Path::extension)
         .is_some_and(|ext| ext.eq_ignore_ascii_case("md"))
 }
-fn options() -> Options<'static> {
+pub(crate) fn options() -> Options<'static> {
     let mut options = Options::default();
     let ext = &mut options.extension;
     ext.table = true;
@@ -167,6 +167,28 @@ impl MarkdownPreview {
         project_path: Option<PathBuf>,
         internet_disabled: bool,
     ) -> Self {
+        let arena = Arena::new();
+        let root = comrak::parse_document(&arena, text, &options());
+        Self::from_node(
+            root,
+            None,
+            source_path,
+            scroll,
+            strings,
+            project_path,
+            internet_disabled,
+        )
+    }
+
+    pub(crate) fn from_node<'a>(
+        root: &'a AstNode<'a>,
+        block: Option<&'a AstNode<'a>>,
+        source_path: Option<PathBuf>,
+        scroll: &gtk::ScrolledWindow,
+        strings: &I18n,
+        project_path: Option<PathBuf>,
+        internet_disabled: bool,
+    ) -> Self {
         let content = gtk::Box::new(gtk::Orientation::Vertical, 14);
         content.add_css_class("markdown-preview");
         content.set_valign(gtk::Align::Start);
@@ -194,17 +216,24 @@ impl MarkdownPreview {
             zoom: zoom.clone(),
             footnotes: HashMap::new(),
         };
-        let arena = Arena::new();
-        let options = options();
-        let root = comrak::parse_document(&arena, text, &options);
-        for node in root.descendants() {
-            if let NodeValue::FootnoteReference(reference) = &node.data.borrow().value {
-                renderer
-                    .footnotes
-                    .insert(reference.name.clone(), reference.ix);
+
+        if block.is_none_or(|n| {
+            n.descendants()
+                .any(|d| matches!(d.data.borrow().value, NodeValue::FootnoteDefinition(_)))
+        }) {
+            for node in root.descendants() {
+                if let NodeValue::FootnoteReference(reference) = &node.data.borrow().value {
+                    renderer
+                        .footnotes
+                        .insert(reference.name.clone(), reference.ix);
+                }
             }
         }
-        renderer.blocks(root, &content, 0);
+        if let Some(node) = block {
+            renderer.block(node, &content, 1);
+        } else {
+            renderer.blocks(root, &content, 0);
+        }
         let css = gtk::CssProvider::new();
         static NEXT_ID: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
         let css_class = format!(

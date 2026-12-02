@@ -1,5 +1,12 @@
-# Development Notes — Leditor 1.11.0-alpha
+# Development Notes — Leditor 1.12.0-alpha
 
+
+## 1.12.0-alpha integration
+
+- `src/ui/markdown_live.rs` uses Comrak character positions to decorate the existing GtkSourceView buffer. Editing, selection, undo, saves and session recovery use the original Markdown. Cursor changes reveal markup locally. Complex blocks use the GTK widgets in `src/markdown.rs`, including the existing image loader and project path rules.
+- `src/ui/markdown_edit.rs` implements the menu grid and buffer commands. Each format command is a single undoable operation. Table row counts include the header. One-column tables retain outer pipes to distinguish them from headings.
+- `src/ui/read_only.rs` controls editability and presentation separately. Older preferences inherit the old rendering behavior from the saved read-only value once. The two settings are then stored independently.
+- `src/shortcuts.rs` supplies accelerators and the shortcuts dialog. The toolbar artwork is embedded in the existing resource bundle. The release adds no Cargo or native dependency.
 
 ## 1.11.0-alpha integration
 

@@ -177,6 +177,7 @@ impl Editor {
                 preview.set_theme(light);
             }
         }
+        self.refresh_read_only();
         self.terminal.set_light(light);
         self.applying_theme.set(false);
     }

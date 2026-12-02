@@ -4,6 +4,7 @@ use std::time::{Duration, Instant};
 
 impl Editor {
     pub(super) fn apply_text_options(&self) {
+        self.refresh_read_only();
         for tab in self.tabs.borrow().iter() {
             tab.view
                 .set_editing_options(self.auto_close.get(), self.whitespace.get());
@@ -103,6 +104,7 @@ impl Editor {
     }
     pub(super) fn save_settings(&self) {
         let key = glib::KeyFile::new();
+        key.set_boolean("settings", "md-live", self.live.get());
         key.set_boolean("settings", "only-view", self.only_view.get());
         key.set_boolean("settings", "disable-internet", self.internet_disabled.get());
         key.set_string(
@@ -190,6 +192,10 @@ impl Editor {
         self.explorer.panel.set_visible(false);
         self.explorer.reveal.set_visible(true);
         if let Some(key) = settings {
+            self.live.set(
+                key.boolean("settings", "md-live")
+                    .unwrap_or_else(|_| key.boolean("settings", "only-view").unwrap_or(false)),
+            );
             self.internet_disabled
                 .set(key.boolean("settings", "disable-internet").unwrap_or(false));
             self.only_view

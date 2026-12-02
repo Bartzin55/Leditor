@@ -1,4 +1,4 @@
-# Dependency licenses — Leditor 1.11.0-alpha
+# Dependency licenses — Leditor 1.12.0-alpha
 
 See LICENSES/ for collected texts and provenance. Native PDFium notices are
 included; installers also preserve exact GTK runtime package notices. The

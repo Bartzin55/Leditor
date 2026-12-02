@@ -69,6 +69,7 @@ pub(super) fn build(
                 "syntax-language",
             ],
         ),
+        ("markdown", vec![]),
         (
             "window",
             vec!["minimap", "focus", "line-numbers", "show-explorer", "theme"],
@@ -104,6 +105,48 @@ pub(super) fn build(
         let cases = gio::Menu::new();
         let indentation = gio::Menu::new();
         let syntax = gio::Menu::new();
+        if menu_name == "markdown" {
+            let live = gio::SimpleAction::new_stateful("md-live", None, &false.to_variant());
+            window.add_action(&live);
+            actions.insert("md-live", live);
+            submenu.append(Some(&strings.text("md-live")), Some("win.md-live"));
+            for (title, names) in [
+                (
+                    "md-headers",
+                    vec!["md-h1", "md-h2", "md-h3", "md-h4", "md-h5", "md-h6"],
+                ),
+                (
+                    "md-emphasis",
+                    vec![
+                        "md-bold",
+                        "md-italic",
+                        "md-strike",
+                        "md-highlight",
+                        "md-code",
+                        "md-fence",
+                    ],
+                ),
+                ("md-lists", vec!["md-ul", "md-ol", "md-task"]),
+                ("other", vec!["md-rule", "md-table"]),
+            ] {
+                let group = gio::Menu::new();
+                for name in names {
+                    let action = gio::SimpleAction::new(name, None);
+                    window.add_action(&action);
+                    actions.insert(name, action);
+                    if name == "md-table" {
+                        let model = gio::Menu::new();
+                        let item = gio::MenuItem::new(None, None);
+                        item.set_attribute_value("custom", Some(&"md-table-grid".to_variant()));
+                        model.append_item(&item);
+                        group.append_submenu(Some(&strings.text(name)), &model);
+                    } else {
+                        group.append(Some(&strings.text(name)), Some(&format!("win.{name}")));
+                    }
+                }
+                submenu.append_submenu(Some(&strings.text(title)), &group);
+            }
+        }
         for name in entries {
             if name == "session-recent" {
                 submenu.append_submenu(Some(&strings.text(name)), &recent);

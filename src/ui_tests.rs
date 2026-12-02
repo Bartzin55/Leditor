@@ -811,9 +811,9 @@ fn version_150_syntax_media_and_save_all() {
     for locale in ["en-US", "pt-BR", "es"] {
         let strings = I18n::new(locale);
         let (menu, _, _) = menu::build(&gtk::ApplicationWindow::new(&app), &strings);
-        assert_eq!(menu.n_items(), 7);
+        assert_eq!(menu.n_items(), 8);
         for (i, name) in [
-            "file", "edit", "view", "window", "sessions", "terminal", "other",
+            "file", "edit", "view", "markdown", "window", "sessions", "terminal", "other",
         ]
         .iter()
         .enumerate()
@@ -1766,3 +1766,6 @@ fn integrated_terminal_sessions() {
 
 #[path = "ui_sessions_tests.rs"]
 mod session_windows;
+
+#[path = "ui_markdown_live_tests.rs"]
+mod markdown_live_tests;

@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.12.0-alpha] — 2026-12-02
+
+- Separate the persistent Markdown rendering preference (Ctrl+M) from read-only mode (Ctrl+L). Edit Markdown in place, switch to plain source, or lock either view.
+- Add the Markdown toolbar icons and a Markdown menu with six heading levels, cumulative emphasis, highlighted text, inline and fenced code, three list types, a horizontal rule and a 10 × 10 table picker.
+- Add Markdown keyboard shortcuts and update the shortcuts dialog in all three languages. Ctrl+D now toggles the explorer. The minimap remains available in View.
+
 ## [1.11.0-alpha] — 2026-11-30
 
 - Added independent editor windows and a document-tab action to move the

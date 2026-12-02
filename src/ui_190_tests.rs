@@ -128,6 +128,7 @@ fn version_190_clipboard_project_network_and_shortcuts() {
         "![local](/assets/image.png)\n\n[document](../assets/file.txt)\n\n![remote]({url})"
     ));
     toggle(&e, "disable-internet");
+    toggle(&e, "md-live");
     toggle(&e, "only-view");
     drain();
     let preview = tab.preview_scroll.child().unwrap();
@@ -205,9 +206,9 @@ fn version_190_clipboard_project_network_and_shortcuts() {
         .status()
         .unwrap()
         .success());
-    pump_until(|| e.minimap.get() != old_minimap);
-    assert_ne!(old_minimap, e.minimap.get());
-    assert!(!tab.minimap.is_visible());
+    pump_until(|| !e.live.get());
+    assert_eq!(old_minimap, e.minimap.get());
+    assert!(!tab.is_preview());
     toggle(&e, "only-view");
     drain();
     e.set_zoom(100.0);
@@ -219,7 +220,7 @@ fn version_190_clipboard_project_network_and_shortcuts() {
     gesture.emit_by_name::<()>("end", &[&None::<gtk::gdk::EventSequence>]);
     drain();
     assert_eq!(
-        app.accels_for_action("win.minimap")
+        app.accels_for_action("win.md-live")
             .first()
             .map(|s| s.as_str()),
         Some("<Control>m")

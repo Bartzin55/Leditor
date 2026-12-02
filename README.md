@@ -4,6 +4,12 @@
 
 Leditor is a modern and robust text and source code editor for Linux and Windows.
 
+## Installation
+
+**Windows x64** — [Download the latest offline MSI](https://github.com/Bartzin55/Leditor/releases/latest/download/Leditor-x64.msi). Choose English, Portuguese or Spanish, then install for yourself or everyone on the PC.
+
+**Linux** — Binary distribution is not yet available. Download [install.sh](https://raw.githubusercontent.com/Bartzin55/Leditor/main/install.sh) and run `bash install.sh` to automate the local build and installation.
+
 ## Features
 
 - Editing text files in UTF-8 format.

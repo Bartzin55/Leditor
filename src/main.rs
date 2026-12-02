@@ -23,6 +23,8 @@ mod ui;
 mod viewer;
 use gtk::prelude::*;
 fn main() -> gtk::glib::ExitCode {
+    #[cfg(windows)]
+    let _loader_cache = configure_msi_runtime();
     configure_platform();
     #[cfg(target_os = "linux")]
     if let Err(error) = linux_install::integrate() {
@@ -53,6 +55,49 @@ fn main() -> gtk::glib::ExitCode {
         None
     };
     app.run()
+}
+
+#[cfg(windows)]
+fn configure_msi_runtime() -> Option<tempfile::NamedTempFile> {
+    use std::io::Write;
+    use std::os::windows::process::CommandExt;
+    let exe = std::env::current_exe().ok()?;
+    let bin = exe.parent()?;
+    let root = bin.parent()?;
+    if !root.join("share/leditor/msi-runtime").is_file() {
+        return None;
+    }
+    for (key, path) in [
+        ("XDG_DATA_DIRS", "share"),
+        ("GSETTINGS_SCHEMA_DIR", "share/glib-2.0/schemas"),
+        ("GIO_EXTRA_MODULES", "lib/gio/modules"),
+        ("SSL_CERT_FILE", "etc/ssl/certs/ca-bundle.crt"),
+    ] {
+        std::env::set_var(key, root.join(path));
+    }
+    let modules = root.join("lib/gdk-pixbuf-2.0/2.10.0/loaders");
+    let plugins: Vec<_> = std::fs::read_dir(modules)
+        .ok()?
+        .flatten()
+        .map(|entry| entry.path())
+        .filter(|p| p.extension().is_some_and(|e| e == "dll"))
+        .collect();
+    if plugins.is_empty() {
+        return None;
+    }
+    let result = std::process::Command::new(bin.join("gdk-pixbuf-query-loaders.exe"))
+        .current_dir(bin)
+        .args(plugins)
+        .creation_flags(0x08000000)
+        .output()
+        .ok()?;
+    if !result.status.success() {
+        return None;
+    }
+    let mut cache = tempfile::NamedTempFile::new().ok()?;
+    cache.write_all(&result.stdout).ok()?;
+    std::env::set_var("GDK_PIXBUF_MODULE_FILE", cache.path());
+    Some(cache)
 }
 
 fn configure_platform() {

@@ -1,0 +1,96 @@
+name: Windows offline installer
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['Cargo.toml', 'packaging/windows/**', '.github/workflows/windows-msi.yml']
+permissions:
+  contents: read
+concurrency:
+  group: leditor-windows-release
+  cancel-in-progress: false
+jobs:
+  compile:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: true
+          install: >-
+            git mingw-w64-ucrt-x86_64-rust mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-gtk4 mingw-w64-ucrt-x86_64-gtksourceview5
+            mingw-w64-ucrt-x86_64-libsoup3 mingw-w64-ucrt-x86_64-glib-networking
+            mingw-w64-ucrt-x86_64-ca-certificates mingw-w64-ucrt-x86_64-pkgconf
+            mingw-w64-ucrt-x86_64-python
+      - shell: msys2 {0}
+        run: |
+          set -euo pipefail
+          cargo build --release --locked
+          cargo test --locked --lib --test document --test file_ops
+          curl --fail --location --retry 3 'https://github.com/bblanchon/pdfium-binaries/releases/download/chromium%2F7881/pdfium-win-x64.tgz' -o pdf.tgz
+          python packaging/windows/stage.py "$(cygpath -w /ucrt64)" runtime target/release/leditor.exe pdf.tgz
+          python scripts/collect_licenses.py runtime/licenses/rust
+          tar -cf runtime.tar runtime
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-runtime
+          path: runtime.tar
+          retention-days: 2
+  package:
+    needs: compile
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-runtime
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y wixl msitools
+          tar -xf runtime.tar
+          version=$(python3 -c "import tomllib; print(tomllib.load(open('Cargo.toml','rb'))['package']['version'])")
+          python3 packaging/windows/build_msi.py runtime Leditor-x64.msi "$version"
+          mkdir -p extracted
+          msiextract -C extracted Leditor-x64.msi
+          find runtime -depth -type d -empty -delete
+          diff -qr runtime "$(dirname "$(dirname "$(find extracted -iname leditor.exe -print -quit)")")"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: installer
+          path: Leditor-x64.msi
+  install-test:
+    needs: package
+    runs-on: windows-2022
+    strategy:
+      matrix:
+        scope: [user, machine]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: installer
+      - shell: pwsh
+        run: ./packaging/windows/smoke.ps1 -Scope ${{ matrix.scope }}
+  publish:
+    if: github.ref == 'refs/heads/main'
+    needs: install-test
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: installer
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(python3 -c "import tomllib; print(tomllib.load(open('Cargo.toml','rb'))['package']['version'])")
+          folder="leditor-$version"
+          git archive --format=zip --prefix="$folder/" -o "$folder.zip" HEAD
+          mkdir -p "$folder"
+          cp Leditor-x64.msi "$folder/"
+          zip "$folder.zip" "$folder/Leditor-x64.msi"
+          gh release create "v$version" Leditor-x64.msi "$folder.zip" --target "$GITHUB_SHA" --latest --title "Leditor $version" --notes "Offline Windows x64 installer with GTK, GtkSourceView and PDFium."

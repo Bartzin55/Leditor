@@ -2,6 +2,7 @@
 // Filesystem regression checks operate only in a temporary directory.
 #include "../native/file_ops.h"
 #include <QCoreApplication>
+#include <QTemporaryDir>
 #include <cstdio>
 #include <cstdlib>
 #ifndef Q_OS_WIN
@@ -33,8 +34,6 @@ int main(int argc,char **argv) {
     const auto copy=QDir(dst).filePath("nested/content.txt");
     check(read(copy)==QByteArray("a\0b",3),"copy retains bytes");
     check(!fileops::transfer(item,copy,true).isEmpty() && QFileInfo::exists(item),"collision leaves source intact");
-    check(fileops::duplicatePath(copy).endsWith("/content-2.txt"),"numbered copy");
-    check(!fileops::validName("../escape") && !fileops::validName(".."),"invalid names");
     check(fileops::rebased(item,src,dst)==copy,"updated child path");
     check(fileops::rebased(src+"-old/f",src,dst)==src+"-old/f","sibling prefix is unrelated");
 #ifndef Q_OS_WIN

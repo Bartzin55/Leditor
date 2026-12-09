@@ -23,6 +23,8 @@ void Window::changeLanguage(const QString &code) {
     createMenus();
     explorerLabels();
     findBar->translate();
+    lineBar->translate();
+    minimap->setAccessibleName(Leditor::tr("Minimap"));
     plus->setAccessibleName(Leditor::tr("New tab"));
     plus->setToolTip(plus->accessibleName());
     for (int i = 0; i < tabs->count(); ++i) {
@@ -106,7 +108,7 @@ void Window::createMenus() {
 void Window::createEditMenu() {
     auto *edit = menuBar()->addMenu(Leditor::tr("&Edit"));
     editCommands = edit->menuAction();
-    auto *search = edit->addAction(Leditor::tr("Find and replace"),this,[this]{ findBar->toggle(); });
+    auto *search = edit->addAction(Leditor::tr("Find and replace"),this,[this]{ toggleFind(); });
     search->setShortcut(QKeySequence::Find);
     edit->addSeparator();
     undo = edit->addAction(Leditor::tr("Undo"));
@@ -217,7 +219,7 @@ void Window::about() {
     auto *layout = new QVBoxLayout(&dialog);
     for (const auto &line : {QStringLiteral("Leditor"),
              Leditor::tr("Version: %1").arg(QApplication::applicationVersion()),
-             Leditor::tr("Release date: %1").arg(QLocale().toString(QDate(2026, 12, 8), QLocale::ShortFormat)),
+             Leditor::tr("Release date: %1").arg(QLocale().toString(QDate(2026, 12, 9), QLocale::ShortFormat)),
              Leditor::tr("GitHub:")}) {
         auto *label = new QLabel(line);
         label->setAlignment(Qt::AlignCenter);
@@ -278,7 +280,8 @@ void Window::shortcuts() {
             QString(key) == "Ctrl+V" ? Leditor::tr("Paste") : QString(key) == "Delete" ? Leditor::tr("Delete") : Leditor::tr("Rename…");
         table->setItem(row,1,new QTableWidgetItem(Leditor::tr("File Explorer") + " · " + label));
     }
-    for (auto item : {qMakePair(QStringLiteral("↑ / ↓"),Leditor::tr("Search bar: switch fields")),
+    for (auto item : {qMakePair(QStringLiteral("Enter"),Leditor::tr("Go to the entered line")),
+                      qMakePair(QStringLiteral("↑ / ↓"),Leditor::tr("Search bar: switch fields")),
                       qMakePair(QStringLiteral("Enter / Shift+Enter"),Leditor::tr("Find: next / previous match")),
                       qMakePair(QStringLiteral("Enter / Shift+Enter"),Leditor::tr("Replace: one / all occurrences"))}) {
         int row = table->rowCount(); table->insertRow(row);
@@ -301,6 +304,14 @@ QAction *Window::setting(QMenu *menu, const QString &label, const QString &key, 
 }
 
 void Window::viewingOptions(QMenu *view) {
+    lineAction = view->addAction(Leditor::tr("Go to line"),this,[this]{toggleLine();});
+    lineAction->setShortcut(QKeySequence("Ctrl+G"));
+    lineAction->setEnabled(text && !text->unsupported);
+    mapAction = setting(view,Leditor::tr("Minimap"),"view/minimap",false);
+    minimap->setAccessibleName(mapAction->text());
+    connect(mapAction,&QAction::toggled,this,[this](bool on){
+        minimap->setVisible(on && text && !text->unsupported);
+    });
     view->addSeparator();
     auto zoomAction = [&](const QString &caption, QList<QKeySequence> keys, int step) {
         auto *item = view->addAction(caption, this, [this, step] {

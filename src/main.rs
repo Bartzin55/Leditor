@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #![cfg_attr(target_os = "windows", windows_subsystem = "windows")]
 mod document;
+mod engine;
+mod explorer;
+mod file_kind;
+mod session;
 mod ui;
 
 use document::{Loaded, OpenError};
@@ -49,10 +53,6 @@ impl Editor {
                     view.select(index);
                     return true;
                 }
-                if view.binary(&path) {
-                    view.unsupported(&path);
-                    return true;
-                }
                 match Loaded::open(path.clone()) {
                     Ok(file) => {
                         view.show_document(file.meta.path.as_deref(), file.text(), file.meta.bom);
@@ -77,7 +77,7 @@ impl Editor {
                 }
                 view.duplicate();
             }
-            Action::Rename => return view.rename().is_some(),
+            Action::Rename => return view.rename(),
             Action::CloseAll | Action::Quit => {
                 if action == Action::CloseAll && !view.confirm_close_all() {
                     return false;

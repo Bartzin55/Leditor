@@ -91,8 +91,14 @@ Window::Window(void *state, Dispatch dispatch, Language &language) : state(state
     auto *documents = new QWidget;
     auto *docLayout = new QVBoxLayout(documents);
     docLayout->setContentsMargins(0,0,0,0); docLayout->setSpacing(0);
-    docLayout->addLayout(row); docLayout->addWidget(stack);
+    docLayout->addLayout(row);
+    auto *editorRow = new QHBoxLayout;
+    editorRow->setSpacing(0);
+    minimap = new Minimap;
+    editorRow->addWidget(stack,1); editorRow->addWidget(minimap);
+    docLayout->addLayout(editorRow,1);
     findBar = new FindBar; docLayout->addWidget(findBar);
+    lineBar = new LineBar; docLayout->addWidget(lineBar);
     split->addWidget(panel); split->addWidget(documents);
     split->setChildrenCollapsible(false); split->setStretchFactor(1,1); split->setSizes({220,780});
     layout->addWidget(split);
@@ -129,11 +135,25 @@ bool Window::invoke(Action action) {
     return dispatch(state, this, action);
 }
 
+void Window::toggleLine() {
+    if (!text || text->unsupported) return;
+    if (!findBar->isHidden()) findBar->toggle();
+    lineBar->toggle();
+}
+void Window::toggleFind() {
+    if (!text || text->unsupported) return;
+    if (!lineBar->isHidden()) lineBar->toggle();
+    findBar->toggle();
+}
 void Window::activate() {
     const int i = tabs->currentIndex();
     text = static_cast<TextArea *>(tabs->tabData(i).value<QWidget *>());
     if (text) stack->setCurrentWidget(text);
     findBar->attach(text);
+    lineBar->attach(text);
+    minimap->attach(text);
+    lineAction->setEnabled(text && !text->unsupported);
+    minimap->setVisible(text && !text->unsupported && mapAction->isChecked());
     for (auto *item : {saveFile, saveAs, closeFile}) item->setEnabled(text != nullptr);
     editCommands->setEnabled(text && !text->unsupported);
     if (text && text->unsupported) { saveFile->setEnabled(false); saveAs->setEnabled(false); }
@@ -145,7 +165,7 @@ void Window::activate() {
             text->path.isEmpty() ? text->displayName : QDir::toNativeSeparators(text->path)) : QStringLiteral("Leditor"));
     setWindowModified(text && text->isModified());
     if (text) {
-        if (!findBar->isAncestorOf(QApplication::focusWidget())) text->setFocus();
+        if (!findBar->isAncestorOf(QApplication::focusWidget()) && !lineBar->isAncestorOf(QApplication::focusWidget())) text->setFocus();
         QSignalBlocker block(zoomBox);
         zoomBox->setValue(text->zoomPercent);
         updateFooter();
@@ -186,7 +206,8 @@ void Window::addDocument(QString path, Bytes bytes, int eol) {
     auto *area = new TextArea;
     area->setObjectName("editor");
     area->colors(Theme::forDark(darkTheme));
-    area->toggleFind = [this]{ findBar->toggle(); };
+    area->toggleFind = [this]{ toggleFind(); };
+    area->toggleLine = [this]{ toggleLine(); };
     area->toggleExplorer = [this]{ setExplorer(panel->isHidden()); };
     area->configure(numbers->isChecked(), wrap->isChecked());
     area->configureIndent(spaces->isChecked(), width->value());
@@ -317,25 +338,14 @@ Bytes ui_path(Window *w) {
     w->selectedPath = w->text->path.toUtf8();
     return {reinterpret_cast<const std::uint8_t *>(w->selectedPath.constData()),std::size_t(w->selectedPath.size())};
 }
-bool ui_binary(Bytes path) {
-    const QFileInfo info(string(path));
-    if (!info.isFile()) return false;
-    QFile input(info.absoluteFilePath());
-    if (!input.open(QIODevice::ReadOnly)) return false;
-    const auto sample = input.read(16384);
+struct MimeFacts { Bytes name; bool plain,zip,unknown; };
+extern "C" MimeFacts ui_mime(Bytes path,Bytes sample,bool extension) {
     QMimeDatabase db;
-    auto type = db.mimeTypeForData(sample);
-    if (type.inherits("text/plain") || type.name().contains("xml") || type.name().contains("svg")) return false;
-    if (type.name() == "application/octet-stream" && sample.contains(char(0))) {
-        type = db.mimeTypeForFile(info, QMimeDatabase::MatchExtension);
-        if (type.isDefault() && sample.count(char(0)) * 8 >= sample.size()) return true;
-    }
-    const auto mime = type.name();
-    return mime.startsWith("audio/") || mime.startsWith("video/") ||
-           (mime.startsWith("image/") && !mime.contains("svg") && !type.inherits("text/plain")) ||
-           type.inherits("application/zip") || mime == "application/pdf" || mime == "application/x-tar" ||
-           mime == "application/gzip" || mime == "application/x-7z-compressed" || mime == "application/vnd.rar" ||
-           mime == "application/x-executable" || mime == "application/x-sharedlib";
+    const auto mime=extension ? db.mimeTypeForFile(decodeUtf8(path),QMimeDatabase::MatchExtension)
+        : db.mimeTypeForData(QByteArray::fromRawData(reinterpret_cast<const char *>(sample.data),qsizetype(sample.len)));
+    static thread_local QByteArray name;
+    name=mime.name().toUtf8();
+    return {slice(name),mime.inherits("text/plain"),mime.inherits("application/zip"),mime.isDefault()};
 }
 void ui_unsupported(Window *w, Bytes path) {
     w->addDocument(string(path),{},0);
@@ -394,16 +404,6 @@ Bytes ui_choose(Window *w, bool save, Bytes current) {
 
 bool ui_write(Window *w, Bytes path) {
     if (w->text->unsupported) return false;
-    const int other = ui_find(w, path);
-    if (other >= 0 && other != ui_active(w)) {
-        QMessageBox::warning(w, "Leditor", Leditor::tr("This file is already open in another tab."));
-        return false;
-    }
-    if (other == ui_active(w) && !w->text->path.isEmpty() && !sameDiskContents(*w->text)) {
-        if (QMessageBox::question(w, Leditor::tr("Save"),
-                Leditor::tr("The file on disk has changed or is missing. Save your version to this path?"),
-                QMessageBox::Yes | QMessageBox::Cancel, QMessageBox::Cancel) != QMessageBox::Yes) return false;
-    }
     w->prepareManualSave();
     w->showSaving(true);
     const auto message = writeDocument(*w->text, string(path), false);
@@ -458,39 +458,29 @@ void ui_duplicate(Window *w) {
     }
 }
 
-Bytes ui_rename(Window *w) {
-    auto *area = w->text;
+Bytes ui_rename_prompt(Window *w) {
     bool ok;
-    const QString name = QInputDialog::getText(w, Leditor::tr("Rename"), Leditor::tr("New name"),
-                                               QLineEdit::Normal, area->displayName, &ok);
+    const auto name=QInputDialog::getText(w,Leditor::tr("Rename"),Leditor::tr("New name"),
+        QLineEdit::Normal,w->text->displayName,&ok);
     if (!ok) return {};
-    if (!fileops::validName(name)) {
-        QMessageBox::warning(w, "Leditor", Leditor::tr("Enter a file name without a folder."));
-        return {};
-    }
-    QString result = name;
-    if (!area->path.isEmpty()) {
-        result = QFileInfo(area->path).dir().absoluteFilePath(name);
-        const QByteArray destination = result.toUtf8();
-        const int other = ui_find(w, {reinterpret_cast<const std::uint8_t *>(destination.constData()),
-                                      static_cast<std::size_t>(destination.size())});
-        if (other >= 0 && other != ui_active(w)) {
-            QMessageBox::warning(w, "Leditor", Leditor::tr("This file is already open in another tab."));
-            return {};
-        }
-        // QFile::rename refuses to overwrite an existing destination.
-        const auto problem = name == area->displayName ? QString() : fileops::transfer(area->path,result,true);
-        if (!problem.isEmpty()) {
-            QMessageBox::warning(w, "Leditor", Leditor::tr("Could not rename the file.\n%1").arg(problem));
-            return {};
-        }
-        w->reconcile(area->path,result);
-    } else {
-        w->nameDocument({}, name);
-    }
-    w->selectedPath = result.toUtf8();
-    return {reinterpret_cast<const std::uint8_t *>(w->selectedPath.constData()),
-            static_cast<std::size_t>(w->selectedPath.size())};
+    w->selectedPath=name.toUtf8();
+    return slice(w->selectedPath);
+}
+void ui_file_warning(Window *w,int code,Bytes detail) {
+    const QString text=code==0 ? Leditor::tr("This file is already open in another tab.") :
+        code==1 ? Leditor::tr("Enter a file name without a folder.") :
+        Leditor::tr("Could not rename the file.\n%1").arg(Leditor::tr(decodeUtf8(detail).toUtf8().constData()));
+    QMessageBox::warning(w,"Leditor",text);
+}
+void ui_rebind(Window *w,Bytes old,Bytes name) {
+    if (old.len) w->reconcile(decodeUtf8(old),decodeUtf8(name));
+    else w->nameDocument({},decodeUtf8(name));
+}
+bool ui_disk_matches(Window *w) { return sameDiskContents(*w->text); }
+bool ui_confirm_overwrite(Window *w) {
+    return QMessageBox::question(w,Leditor::tr("Save"),
+        Leditor::tr("The file on disk has changed or is missing. Save your version to this path?"),
+        QMessageBox::Yes|QMessageBox::Cancel,QMessageBox::Cancel)==QMessageBox::Yes;
 }
 
 bool ui_confirm_close_all(Window *w) {

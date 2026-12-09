@@ -51,6 +51,7 @@ fn main() {
         "explorer_window",
         "themes",
         "find_bar",
+        "navigation",
     ] {
         let object = out.join(format!("{source}.o"));
         let mut compile = Command::new(&cxx);

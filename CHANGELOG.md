@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.8.0-alpha — 2026-12-09
+
+- **Ir para linha** no menu Exibir e no atalho Ctrl+G. A barra valida o número informado, respeita linhas lógicas com quebra visual e alterna com Localizar e substituir.
+- **Minimapa** opcional à direita da aba ativa, com navegação por clique, indicação da área visível e cores do tema. A preferência começa desligada e é persistida.
+- Migração para Rust das regras de edição e seleção, busca e substituição, contadores incrementais, zoom e margem, comandos do explorador, transferências de arquivos, decisões de salvamento automático e restauração de rascunhos. O formato de sessão da versão anterior foi mantido.
+- Ajuda de atalhos, versão em Sobre, traduções nos três idiomas e testes de regressão atualizados.
+
 ## 0.7.0-alpha — 2026-12-08
 
 - Temas claro, escuro e padrão do sistema em Outros, com preferência persistente e atualização das abas abertas.

@@ -41,17 +41,21 @@ void Window::sessionOptions(QMenu *other) {
 
 void Window::autoSave(TextArea *area, bool final) {
     area->autoTimer.stop();
-    if (area->unsupported) return;
-    if (!automatic->isChecked() || (area->path.isEmpty() && !session.owned())) return;
-    if (trim->isChecked() && (area->isModified() || area->deferredTrim >= 0)) {
-        area->deferredTrim = line_edits::trim(*area, !final && area == text && area->hasFocus());
-        area->autoTimer.stop();
-    }
-    if (!area->isModified() || area->path.isEmpty()) return;
-    if (area == text) showSaving(true);
+    ed_autosave(this,area,engine(*area),{automatic->isChecked(),session.owned(),
+        !area->path.isEmpty(),bool(area->unsupported),area->isModified(),trim->isChecked(),
+        area->deferredTrim>=0,!final && area==text && area->hasFocus()});
+}
+extern "C" void ui_auto_trimmed(void *widget,int line) {
+    auto *area=static_cast<TextArea *>(widget);
+    area->deferredTrim=line;
+    area->autoTimer.stop();
+}
+extern "C" void ui_auto_write(Window *w,void *widget) {
+    auto *area=static_cast<TextArea *>(widget);
+    if (area == w->text) w->showSaving(true);
     area->autoError = writeDocument(*area, area->path, true);
-    if (area == text) showSaving(false);
-    scheduleCheckpoint();
+    if (area == w->text) w->showSaving(false);
+    w->scheduleCheckpoint();
 }
 
 void Window::scheduleCheckpoint() {
@@ -72,7 +76,7 @@ bool Window::checkpoint() {
         tab[QStringLiteral("caret")] = qint64(area->SendScintilla(QsciScintilla::SCI_GETCURRENTPOS));
         tab[QStringLiteral("zoom")] = area->zoomPercent;
         if (area->unsupported && area->path.isEmpty()) tab[QStringLiteral("unsupported")] = true;
-        if (!area->unsupported && (area->path.isEmpty() || area->isModified())) {
+        if (ed_keep_draft(engine(*area),!area->path.isEmpty(),bool(area->unsupported))) {
             tab[QStringLiteral("draft")] = editorBytes(*area).toByteArray();
             tab[QStringLiteral("base")] = area->diskHash;
         }
@@ -123,48 +127,37 @@ void Window::restoreLastSession() {
     int selected = 0;
     for (qsizetype i = 0; i < files.size(); ++i) {
         const auto tab = files.at(i).toMap();
-        const auto path = tab.value(QStringLiteral("path")).toString();
-        if (path.isEmpty() && tab.value(QStringLiteral("unsupported")).toBool()) {
-            invoke(Action::New);
-            text->unsupportedPage(Leditor::tr("Unsupported File format"));
-            tabs->setTabTextColor(tabs->currentIndex(),warningColor());
-            nameDocument({},tab.value(QStringLiteral("alias")).toString());
-        } else if (tab.contains(QStringLiteral("draft"))) {
-            bool reopened = !path.isEmpty() && openPath(path);
-            if (reopened && text->unsupported) { removeDocument(); reopened = false; }
-            if (!reopened) invoke(Action::New);
-            const auto draft = tab.value(QStringLiteral("draft")).toByteArray();
-            const bool bom = tab.value(QStringLiteral("bom")).toBool();
-            const bool changedBytes = editorBytes(*text) != QByteArrayView(draft);
-            if (!reopened || changedBytes) text->bom = bom;
-            text->SendScintilla(QsciScintilla::SCI_SETEOLMODE, int(tab.value(QStringLiteral("eol")).toInteger()));
-            if (reopened && changedBytes) {
-                // Only the original on-disk revision is safe to overwrite in the background.
-                const auto base = tab.value(QStringLiteral("base")).toByteArray();
-                if (base != text->diskHash) text->autoError = Leditor::tr("File changed or is unavailable on disk. Use Save As to keep your edits.");
-                text->diskHash = base;
-            }
-            if (changedBytes) {
-                line_edits::replace(*text, 0, text->length(), draft);
-            }
-            if (!reopened) {
-                auto alias = tab.value(QStringLiteral("alias")).toString();
-                if (alias.isEmpty() && !path.isEmpty()) alias = QFileInfo(path).fileName();
-                nameDocument({}, alias);
-            }
-            else if (text->isModified() && text->autoError.isEmpty()) text->autoTimer.start();
-        } else if (path.isEmpty() || !openPath(path)) {
-            missingTabs.append(files.at(i));
-            continue;
-        }
-        text->setPercent(int(tab.value(QStringLiteral("zoom")).toInteger(100)));
-        const long len = text->length();
-        text->SendScintilla(QsciScintilla::SCI_SETSEL,
-                            std::clamp<long>(tab.value(QStringLiteral("anchor")).toInteger(), 0, len),
-                            std::clamp<long>(tab.value(QStringLiteral("caret")).toInteger(), 0, len));
+        const auto path=tab.value(QStringLiteral("path")).toString().toUtf8();
+        const auto alias=tab.value(QStringLiteral("alias")).toString().toUtf8();
+        const auto draft=tab.value(QStringLiteral("draft")).toByteArray();
+        const auto base=tab.value(QStringLiteral("base")).toByteArray();
+        const StoredTab record{slice(path),slice(alias),slice(draft),slice(base),
+            int(tab.value(QStringLiteral("eol")).toInteger()),int(tab.value(QStringLiteral("zoom")).toInteger(100)),
+            tab.value(QStringLiteral("anchor")).toInteger(),tab.value(QStringLiteral("caret")).toInteger(),
+            tab.contains(QStringLiteral("draft")),tab.value(QStringLiteral("bom")).toBool(),
+            tab.value(QStringLiteral("unsupported")).toBool()};
+        if (!ed_restore_tab(this,record)) { missingTabs.append(files.at(i)); continue; }
         if (i == active) selected = tabs->currentIndex();
     }
     if (tabs->count()) tabs->setCurrentIndex(selected);
     if (!missingTabs.isEmpty() || !missingFolders.isEmpty())
         notice(Leditor::tr("Some session paths are unavailable. Leditor will try them again on the next launch."));
 }
+
+extern "C" bool ui_restore_open(Window *w,Bytes path) { return w->openPath(decodeUtf8(path)); }
+extern "C" void ui_restore_new(Window *w,bool unsupported) {
+    if (unsupported) ui_unsupported(w,{});
+    else w->invoke(Action::New);
+}
+extern "C" OpenTab ui_restore_snapshot(Window *w) {
+    auto *a=w->text;
+    return {engine(*a),slice(editorBytes(*a)),slice(a->diskHash),bool(a->unsupported)};
+}
+extern "C" void ui_restore_bom(Window *w,bool value) { w->text->bom=value; }
+extern "C" void ui_restore_base(Window *w,Bytes base,bool conflict) {
+    w->text->diskHash=QByteArray(reinterpret_cast<const char *>(base.data),qsizetype(base.len));
+    if (conflict) w->text->autoError=Leditor::tr("File changed or is unavailable on disk. Use Save As to keep your edits.");
+}
+extern "C" void ui_restore_name(Window *w,Bytes alias) { w->nameDocument({},decodeUtf8(alias)); }
+extern "C" void ui_restore_zoom(Window *w,int value) { w->text->setPercent(value); }
+extern "C" void ui_restore_schedule(Window *w) { w->text->autoTimer.start(); }

@@ -16,19 +16,8 @@ class Footer : public QWidget {
     Layout mode = Layout::Wide;
     static QString format(const QString &name) {
         const QString ext = QFileInfo(name).suffix().toLower();
-        QString type;
-        if (ext == "md" || ext == "markdown") type = "Markdown";
-        else if (ext == "c" || ext == "h") type = "C";
-        else if (ext == "cpp" || ext == "cc" || ext == "cxx" || ext == "hpp") type = "C++";
-        else if (ext == "rs") type = "Rust";
-        else if (ext == "py") type = "Python";
-        else if (ext == "js" || ext == "mjs") type = "JavaScript";
-        else if (ext == "json") type = "JSON";
-        else if (ext == "html" || ext == "htm") type = "HTML";
-        else if (ext == "css") type = "CSS";
-        else if (ext == "xml") type = "XML";
-        else if (ext == "toml") type = "TOML";
-        else type = Leditor::tr("Plain text");
+        const auto format=ed_format(slice(ext.toUtf8()));
+        const QString type=format.len ? decodeUtf8(format) : Leditor::tr("Plain text");
         return ext.isEmpty() ? type : QStringLiteral("%1 (.%2)").arg(type, ext);
     }
     void arrange() {

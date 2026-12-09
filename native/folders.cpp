@@ -97,20 +97,7 @@ void Folders::createSelected(bool directory) {
     if (currentIndex() >= 0) createIn(parentFor(tree(currentIndex())->selected()),directory);
 }
 void Folders::createIn(const QString &parent, bool directory, bool openRoot) {
-    bool ok;
-    const auto name = QInputDialog::getText(this,title(directory ? C::NewFolder : C::NewFile),
-                                            Leditor::tr("New name"),QLineEdit::Normal,{},&ok);
-    if (!ok) return;
-    if (!fileops::validName(name)) { error(Leditor::tr("Invalid source or file name.")); return; }
-    const auto path = QDir(parent).filePath(name);
-    if (directory) {
-        if (!QDir(parent).mkdir(name)) { error(Leditor::tr("Could not create the folder. Check its name and permissions.")); return; }
-        if (openRoot) open(path);
-    } else {
-        QFile file(path);
-        if (!file.open(QIODevice::WriteOnly | QIODevice::NewOnly)) { error(file.errorString()); return; }
-        file.close(); if (openFile) openFile(path);
-    }
+    ed_explorer(this,directory ? C::NewFolder : C::NewFile,fileops::utf8(parent.toUtf8()),{},openRoot);
 }
 void Folders::transfer(const QString &from, const QString &to, bool move) {
     const auto problem = fileops::transfer(from,to,move);
@@ -118,47 +105,54 @@ void Folders::transfer(const QString &from, const QString &to, bool move) {
     if (move && pathsChanged) pathsChanged(from,to);
 }
 void Folders::run(C cmd, const QString &path, QString root) {
-    auto *board = QApplication::clipboard();
-    const QFileInfo info(path);
-    if (cmd == C::Absolute || cmd == C::Relative) {
-        auto value = QDir::toNativeSeparators(path);
-        if (cmd == C::Relative) value = QDir(root).dirName() + "//" + QDir(root).relativeFilePath(path);
-        board->setText(value); return;
-    }
-    if (cmd == C::NewFile || cmd == C::NewFolder) { createIn(parentFor(path), cmd == C::NewFolder); return; }
-    if (!fileops::occupied(path)) { error(Leditor::tr("This item no longer exists.")); return; }
-    if (cmd == C::Cut || cmd == C::Copy) {
-        auto *data = new QMimeData; data->setUrls({QUrl::fromLocalFile(path)});
-        cutToken.clear();
-        if (cmd == C::Cut) { cutToken = QUuid::createUuid().toByteArray(); data->setData(cutMarker,cutToken); }
-        board->setMimeData(data); return;
-    }
-    if (cmd == C::Paste) {
-        const auto *data = board->mimeData();
-        if (!data || data->urls().size() != 1 || !data->urls().first().isLocalFile()) return;
-        const QString from = data->urls().first().toLocalFile();
-        const QString to = QDir(parentFor(path)).filePath(QFileInfo(from).fileName());
-        const bool move = !cutToken.isEmpty() && data->data(cutMarker) == cutToken;
-        const auto problem = fileops::transfer(from,to,move);
-        if (!problem.isEmpty()) error(problem);
-        else if (move) { cutToken.clear(); board->clear(); pathsChanged(from,to); }
-    } else if (cmd == C::Duplicate) {
-        transfer(path,fileops::duplicatePath(path),false);
-    } else if (cmd == C::Rename) {
-        bool ok;
-        auto name = QInputDialog::getText(this,title(cmd),Leditor::tr("New name"),QLineEdit::Normal,info.fileName(),&ok);
-        if (!ok || name == info.fileName()) return;
-        if (!fileops::validName(name)) { error(Leditor::tr("Invalid source or file name.")); return; }
-        transfer(path,info.dir().filePath(name),true);
-    } else if (cmd == C::Delete) {
-        if (QDir(path).isRoot()) { error(Leditor::tr("Invalid source or file name.")); return; }
-        QString prompt = Leditor::tr("Move this item to the trash?\n%1").arg(QDir::toNativeSeparators(path));
-        if (pending && pending(path)) prompt += "\n\n" + Leditor::tr("Open tabs have unsaved edits. Their contents will be kept as drafts.");
-        if (QMessageBox::question(this,title(cmd),prompt,QMessageBox::Yes|QMessageBox::Cancel,QMessageBox::Cancel) != QMessageBox::Yes) return;
-        QFile file(path);
-        if (!file.moveToTrash()) { error(file.errorString()); return; }
-        pathsChanged(path,{});
-    }
+    ed_explorer(this,cmd,fileops::utf8(path.toUtf8()),fileops::utf8(root.toUtf8()),false);
+}
+extern "C" Bytes folder_prompt(Folders *f,C cmd,Bytes initial) {
+    bool ok;
+    const auto name=QInputDialog::getText(f,title(cmd),Leditor::tr("New name"),QLineEdit::Normal,
+        QString::fromUtf8(reinterpret_cast<const char *>(initial.data),qsizetype(initial.len)),&ok);
+    if (!ok) return {};
+    f->reply=name.toUtf8();
+    return fileops::utf8(f->reply);
+}
+static QString textOf(Bytes bytes) {
+    return QString::fromUtf8(reinterpret_cast<const char *>(bytes.data),qsizetype(bytes.len));
+}
+extern "C" void folder_error(Folders *f,Bytes message) {
+    const auto key=textOf(message).toUtf8();
+    f->error(Leditor::tr(key.constData()));
+}
+extern "C" void folder_open(Folders *f,Bytes path,bool directory) {
+    if (directory) f->open(textOf(path)); else if (f->openFile) f->openFile(textOf(path));
+}
+extern "C" void folder_changed(Folders *f,Bytes from,Bytes to) {
+    if (f->pathsChanged) f->pathsChanged(textOf(from),textOf(to));
+}
+extern "C" void folder_clip_text(Bytes text) { QApplication::clipboard()->setText(textOf(text)); }
+extern "C" void folder_clip_file(Folders *f,Bytes path,bool cut) {
+    auto *data=new QMimeData;
+    data->setUrls({QUrl::fromLocalFile(textOf(path))});
+    f->cutToken.clear();
+    if (cut) { f->cutToken=QUuid::createUuid().toByteArray(); data->setData(cutMarker,f->cutToken); }
+    QApplication::clipboard()->setMimeData(data);
+}
+extern "C" Bytes folder_clip_read(Folders *f,bool *move) {
+    const auto *data=QApplication::clipboard()->mimeData();
+    if (!data || data->urls().size()!=1 || !data->urls().first().isLocalFile()) return {};
+    *move=!f->cutToken.isEmpty() && data->data(cutMarker)==f->cutToken;
+    f->reply=data->urls().first().toLocalFile().toUtf8();
+    return fileops::utf8(f->reply);
+}
+extern "C" void folder_clip_clear(Folders *f) { f->cutToken.clear(); QApplication::clipboard()->clear(); }
+extern "C" bool folder_trash(Folders *f,Bytes item) {
+    const auto path=textOf(item);
+    QString prompt=Leditor::tr("Move this item to the trash?\n%1").arg(QDir::toNativeSeparators(path));
+    if (f->pending && f->pending(path)) prompt+="\n\n"+Leditor::tr("Open tabs have unsaved edits. Their contents will be kept as drafts.");
+    if (QMessageBox::question(f,title(C::Delete),prompt,QMessageBox::Yes|QMessageBox::Cancel,QMessageBox::Cancel)!=QMessageBox::Yes) return false;
+    QFile file(path);
+    if (file.moveToTrash()) return true;
+    f->error(file.errorString());
+    return false;
 }
 void Folders::reconcileRoots(const QString &from,const QString &to) {
     for (int i=count()-1; i>=0; --i) {

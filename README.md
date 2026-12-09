@@ -1,4 +1,4 @@
-# Leditor 0.7.0-alpha
+# Leditor 0.8.0-alpha
 
 Editor de texto UTF-8 para Linux e Windows. O editor usa Qt 6 Widgets e QScintilla 2 e funciona offline. Cada aba mantém seu documento, cursor e histórico de edição. A interface está disponível em inglês, português brasileiro e espanhol. O editor abre com uma aba vazia pronta para digitar.
 
@@ -82,7 +82,7 @@ O clique direito em uma aba oferece **Fechar**, **Fechar todas**, **Salvar**, **
 
 A linha do cursor tem fundo cinza ligeiramente mais claro que a área de edição, texto claro e número amarelo quando a numeração está visível. **View** controla a numeração de linhas (inicialmente ligada) e o word wrap (inicialmente desligado) em todas as abas, inclusive as novas. A quebra visual acompanha a largura da janela. Somente as quebras presentes no documento afetam a numeração e o arquivo salvo.
 
-Em **Other**, **Keyboard shortcuts** lista as teclas atribuídas pelos menus e pelo QScintilla. **About** informa a versão e a data de lançamento. O campo GitHub está reservado.
+Em **Other**, **Keyboard shortcuts** lista as teclas atribuídas pelos menus e pelo QScintilla. **About** informa a versão e a data de lançamento. O link do GitHub abre o repositório no navegador padrão.
 
 ### Converter maiúsculas e minúsculas
 
@@ -112,6 +112,12 @@ O Leditor salva as preferências por usuário usando o QSettings do Qt. Idioma, 
 ### Temas
 
 Em **Outros → Temas**, escolha **Padrão do sistema**, **Tema claro** ou **Tema escuro**. O padrão inicial acompanha a aparência informada pelo sistema ao Qt. A escolha é salva e vale para todas as abas, o explorador, a barra de busca, o rodapé e os diálogos do aplicativo.
+
+### Ir para linha e minimapa
+
+**Exibir → Ir para linha** ou **Ctrl+G** abre a barra abaixo do editor. O campo começa com a linha atual já selecionada. Digite um número entre 1 e o total indicado e pressione **Enter** ou clique em **Ir para linha**. O cursor vai ao início da linha e o editor volta a receber a digitação. Uma entrada inválida mantém a barra aberta e preserva o cursor. O botão **×** ou um segundo **Ctrl+G** fecha a barra. Abrir **Ctrl+F** alterna para a busca, e **Ctrl+G** faz o caminho inverso.
+
+**Exibir → Minimapa** mostra uma miniatura à direita do documento ativo. A faixa colorida indica o trecho visível. Um clique leva o cursor à linha e coluna representadas. O mapa considera linhas lógicas, tabulações e o tema atual. Em documentos maiores que o painel, distribui as amostras entre a primeira e a última linha. A opção começa desligada e sua escolha é salva.
 
 ### Localizar e substituir
 
@@ -188,21 +194,16 @@ Arraste um item sobre uma pasta para movê-lo. O contorno azul identifica o dest
 
 | Local | Responsabilidade |
 | --- | --- |
-| `src/main.rs` | Documentos abertos e decisões de abrir, salvar, fechar ou cancelar. |
-| `src/document.rs` | Leitura e validação dos bytes, BOM, convenção de fim de linha e testes. |
-| `src/ui.rs` | Interface Rust para chamadas nativas síncronas. |
-| `native/bridge.h` | Contrato C entre o Rust e o adaptador C++. |
-| `native/window.cpp` e `native/menus.cpp` | Janela, ações, atalhos e integração com os documentos. |
-| `native/session.h`, `native/persistence.cpp` e `native/file_save.h` | Sessão local, temporizadores, proteção contra alterações externas e gravação atômica. |
-| `native/folders.cpp`, `native/explorer_tree.h` e `native/explorer_window.cpp` | Comandos da árvore, arraste, sincronização de caminhos e painel. |
-| `native/file_ops.h` | Validação de destinos, cópia temporária e movimentação sem substituir o destino. |
-| `native/line_edits.h` | Ordenação, pares de delimitadores e limpeza de espaços finais. |
-| `native/tab_bar.h` | Abas, indicador de alteração e botão de fechamento. |
-| `native/text_area.h` | Configuração do QScintilla e cálculo da extensão de rolagem com as medidas do motor. |
-| `native/document_stats.h` e `native/footer.h` | Contadores por linha, seleções e apresentação do rodapé. |
-| `native/text_commands.h` | Conversão de caixa e inserção de linha acima com suporte a desfazer. |
-| `native/language.h` e `locales/translations/` | Seleção de idioma e catálogos Qt Linguist em inglês, português brasileiro e espanhol (TS e QM). |
-| `build.rs` | Compilação e vinculação da ponte nativa pelo Cargo. |
+| `src/main.rs`, `src/document.rs`, `src/ui.rs` | Ciclo de vida das abas, abertura, validação UTF-8, convenções de fim de linha, comandos de salvar, fechar e renomear e chamadas síncronas à interface. |
+| `src/engine/edits.rs` e `transform.rs` | Indentação, delimitadores, conversões Unicode, ordenação, limpeza de espaços e transações de desfazer do Scintilla. |
+| `src/engine/search.rs` e `navigation.rs` | Ocorrências, realce, substituições, salto por linha e projeção do minimapa. O Scintilla faz a busca e posiciona o cursor. |
+| `src/engine/stats.rs`, `viewport.rs` e `format.rs` | Contagens incrementais do rodapé, margem de numeração, extensão de rolagem, zoom com a roda e rótulos de formato. |
+| `src/explorer.rs`, `src/engine/files.rs` e `src/file_kind.rs` | Comandos do explorador, classificação de arquivos, validação de nomes, cópias em área temporária e movimentações sem sobrescrita. |
+| `src/session.rs` | Decisões de salvamento automático, recuperação de rascunhos, conflitos com a revisão em disco, seleção e zoom restaurados. |
+| `native/` | Widgets, menus, eventos, temas e integração com Qt/QScintilla. O Qt fornece a área de transferência, lixeira, diálogos, monitoramento de diretórios, colação, segmentação Unicode, arquivo atômico, bloqueio e serialização CBOR da sessão. |
+| `native/bridge.h` e `native/engine.h` | Contratos entre as linguagens. As chamadas usam a thread gráfica. A ponte lê o documento do QScintilla, preservando um único histórico de edição. |
+| `locales/translations/` | Catálogos Qt Linguist em inglês, português brasileiro e espanhol, em TS e QM. |
+| `tests/` e `build.rs` | Verificações de integração e compilação da interface nativa pelo Cargo. |
 
 ## Tradução
 
@@ -210,7 +211,7 @@ As mensagens do aplicativo usam o contexto Qt `Leditor`. Os catálogos compilado
 
 ```sh
 for lang in en pt_BR es; do
-    lupdate native -locations none -no-obsolete -source-language en -target-language "$lang" -ts "locales/translations/leditor_$lang.ts"
+    lupdate native -locations none -source-language en -target-language "$lang" -ts "locales/translations/leditor_$lang.ts"
 done
 # Após revisar as traduções no Qt Linguist:
 lrelease locales/translations/leditor_en.ts
@@ -228,16 +229,13 @@ cargo fmt --check
 cargo clippy --all-targets -- -D warnings
 ```
 
-Os testes Rust cobrem UTF-8 inválido, preservação de bytes/BOM e seleção da quebra de linha. No Linux, o teste nativo abaixo também verifica as contagens, a seleção, as conversões Unicode, a inserção de linha com CRLF, as ordenações, a limpeza de espaços, os pares e a escala da margem. Ele usa as mesmas bibliotecas da aplicação.
+Os testes Rust cobrem documentos UTF-8, BOM, quebras de linha, proteção de destinos, formatos, intervalos de linhas e coordenadas do minimapa. No Linux, execute também as quatro suítes nativas a partir da raiz do projeto:
 
 ```sh
-c++ -std=c++17 -fPIC tests/editor_checks.cpp -o /tmp/leditor-editor-checks $(pkg-config --cflags --libs Qt6Widgets) -lqscintilla2_qt6
-QT_QPA_PLATFORM=offscreen /tmp/leditor-editor-checks
-c++ -std=c++17 -fPIC tests/explorer_files.cpp -o /tmp/leditor-explorer-checks $(pkg-config --cflags --libs Qt6Widgets)
-/tmp/leditor-explorer-checks
-c++ -std=c++17 -fPIC tests/find_replace.cpp native/find_bar.cpp -o /tmp/leditor-find-checks $(pkg-config --cflags --libs Qt6Widgets) -lqscintilla2_qt6
-QT_QPA_PLATFORM=offscreen /tmp/leditor-find-checks
+sh tests/native-checks.sh
 ```
+
+O script compila o mesmo núcleo Rust usado pelo editor, vincula os testes às bibliotecas Qt e QScintilla da instalação e usa a plataforma gráfica `offscreen` por padrão. As suítes exercitam edição, operações de arquivo, busca e substituição, salto por linha e minimapa.
 
 ## Licença
 

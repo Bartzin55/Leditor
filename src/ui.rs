@@ -3,24 +3,7 @@
 use super::{document::eol, Editor, OpenError};
 use std::{ffi::c_void, slice};
 
-#[repr(C)]
-struct Bytes {
-    data: *const u8,
-    len: usize,
-}
-impl From<&[u8]> for Bytes {
-    fn from(bytes: &[u8]) -> Self {
-        Self {
-            data: bytes.as_ptr(),
-            len: bytes.len(),
-        }
-    }
-}
-impl From<&str> for Bytes {
-    fn from(text: &str) -> Self {
-        text.as_bytes().into()
-    }
-}
+use crate::engine::{files, Bytes};
 
 // Values and signatures correspond to native/bridge.h.
 #[repr(i32)]
@@ -64,7 +47,6 @@ extern "C" {
     ) -> i32;
     fn ui_count(w: *mut c_void) -> i32;
     fn ui_path(w: *mut c_void) -> Bytes;
-    fn ui_binary(path: Bytes) -> bool;
     fn ui_unsupported(w: *mut c_void, path: Bytes);
     fn ui_needs_prompt(w: *mut c_void) -> bool;
     fn ui_confirm(w: *mut c_void) -> Choice;
@@ -73,7 +55,11 @@ extern "C" {
     fn ui_saved(w: *mut c_void, path: Bytes);
     fn ui_show_document(w: *mut c_void, path: Bytes, text: Bytes, eol: i32, bom: bool);
     fn ui_duplicate(w: *mut c_void);
-    fn ui_rename(w: *mut c_void) -> Bytes;
+    fn ui_rename_prompt(w: *mut c_void) -> Bytes;
+    fn ui_file_warning(w: *mut c_void, code: i32, detail: Bytes);
+    fn ui_rebind(w: *mut c_void, old: Bytes, name: Bytes);
+    fn ui_disk_matches(w: *mut c_void) -> bool;
+    fn ui_confirm_overwrite(w: *mut c_void) -> bool;
     fn ui_confirm_close_all(w: *mut c_void) -> bool;
     fn ui_close(w: *mut c_void);
     fn ui_active(w: *mut c_void) -> i32;
@@ -90,9 +76,6 @@ impl View {
     }
     pub fn path(&self) -> Option<String> {
         Self::owned_path(unsafe { ui_path(self.0) })
-    }
-    pub fn binary(&self, path: &str) -> bool {
-        unsafe { ui_binary(path.into()) }
     }
     pub fn unsupported(&mut self, path: &str) {
         unsafe { ui_unsupported(self.0, path.into()) }
@@ -126,6 +109,15 @@ impl View {
         self.choose(true, current.unwrap_or_default())
     }
     pub fn write(&mut self, path: &str) -> bool {
+        if let Some(owner) = self.find(path) {
+            if owner != self.active() {
+                self.warning(0, "");
+                return false;
+            }
+            if !unsafe { ui_disk_matches(self.0) } && !unsafe { ui_confirm_overwrite(self.0) } {
+                return false;
+            }
+        }
         unsafe { ui_write(self.0, path.into()) }
     }
     pub fn saved(&mut self, path: &str) {
@@ -154,8 +146,45 @@ impl View {
     pub fn duplicate(&mut self) {
         unsafe { ui_duplicate(self.0) }
     }
-    pub fn rename(&mut self) -> Option<String> {
-        Self::owned_path(unsafe { ui_rename(self.0) })
+    fn warning(&self, code: i32, detail: &str) {
+        unsafe {
+            ui_file_warning(self.0, code, detail.into());
+        }
+    }
+    pub fn rename(&mut self) -> bool {
+        let reply = unsafe { ui_rename_prompt(self.0) };
+        if reply.data.is_null() {
+            return false;
+        }
+        let name = unsafe { reply.text() }.to_owned();
+        if !files::valid(&name) {
+            self.warning(1, "");
+            return false;
+        }
+        let Some(path) = self.path() else {
+            unsafe {
+                ui_rebind(self.0, "".into(), name.as_str().into());
+            }
+            return true;
+        };
+        let old = std::path::Path::new(&path);
+        if old.file_name() == Some(std::ffi::OsStr::new(&name)) {
+            return true;
+        }
+        let dest = old.with_file_name(name);
+        let target = dest.to_string_lossy();
+        if self.find(&target).is_some_and(|i| i != self.active()) {
+            self.warning(0, "");
+            return false;
+        }
+        if let Err(problem) = files::transfer(old, &dest, true) {
+            self.warning(2, &problem);
+            return false;
+        }
+        unsafe {
+            ui_rebind(self.0, path.as_str().into(), target.as_ref().into());
+        }
+        true
     }
     pub fn confirm_close_all(&mut self) -> bool {
         unsafe { ui_confirm_close_all(self.0) }

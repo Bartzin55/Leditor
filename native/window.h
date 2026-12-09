@@ -2,6 +2,7 @@
 #pragma once
 #include "footer.h"
 #include "find_bar.h"
+#include "navigation.h"
 #include "tab_bar.h"
 #include "folders.h"
 #include "session.h"
@@ -70,6 +71,11 @@ private:
     QSettings prefs;
     Footer *footer;
     FindBar *findBar;
+    LineBar *lineBar;
+    Minimap *minimap;
+    QAction *lineAction, *mapAction;
+    void toggleLine();
+    void toggleFind();
     bool themeApplied = false, darkTheme = true;
     void startTheme();
     void applyTheme();

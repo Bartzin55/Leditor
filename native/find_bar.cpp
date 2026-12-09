@@ -78,14 +78,9 @@ void FindBar::attach(TextArea *area) {
         if (!editing && !isHidden()) refreshTimer.start(0);
     });
     moved = connect(area,&S::cursorPositionChanged,this,[this] {
-        if (editing || isHidden() || refreshTimer.isActive() || hits.isEmpty()) return;
-        const long pos = editor->SendScintilla(S::SCI_GETCURRENTPOS);
-        auto it = std::upper_bound(hits.cbegin(),hits.cend(),pos,
-                                  [](long p,Match m){ return p < m.start; });
-        if (it != hits.cbegin() && pos < (it-1)->end) {
-            int index = int(it-hits.cbegin())-1;
-            if (index != current) choose(index,false);
-        }
+        if (editing || isHidden() || refreshTimer.isActive()) return;
+        QScopedValueRollback<bool> guard(editing,true);
+        if (ed_search_moved(model,engine(*editor))) updateMessage();
     });
     if (!isHidden()) scan();
 }
@@ -119,7 +114,11 @@ void FindBar::resizeEvent(QResizeEvent *event) {
 }
 
 bool FindBar::eventFilter(QObject *object,QEvent *event) {
-    if (event->type() == QEvent::ShortcutOverride) { event->accept(); return true; }
+    if (event->type() == QEvent::ShortcutOverride) {
+        auto *key = static_cast<QKeyEvent *>(event);
+        if (key->key() == Qt::Key_G && key->modifiers() == Qt::ControlModifier) return false;
+        event->accept(); return true;
+    }
     if (event->type() != QEvent::KeyPress) return QWidget::eventFilter(object,event);
     auto *key = static_cast<QKeyEvent *>(event);
     const auto mods = key->modifiers() & ~Qt::KeypadModifier;
@@ -134,111 +133,51 @@ bool FindBar::eventFilter(QObject *object,QEvent *event) {
     key->accept(); return true;
 }
 
-void FindBar::paint(int indicator, Match range, bool fill) {
-    editor->SendScintilla(S::SCI_SETINDICATORCURRENT,indicator);
-    editor->SendScintilla(fill ? S::SCI_INDICATORFILLRANGE : S::SCI_INDICATORCLEARRANGE,
-                          range.start,range.end-range.start);
+SearchBounds FindBar::bounds() const {
+    const auto rect=editor->viewport()->rect();
+    return {editor->marginWidth(0)+6,rect.right(),rect.bottom()};
 }
 void FindBar::clearMarks() {
     refreshTimer.stop();
-    if (editor && !hits.isEmpty()) {
-        Match doc{0,editor->length()};
-        for (int i : {Yellow,Green,Ink}) paint(i,doc,false);
-    }
-    hits.clear(); current = -1; status = Status::Results;
+    QScopedValueRollback<bool> guard(editing,true);
+    if (editor) ed_search_clear(model,engine(*editor));
 }
-
-int FindBar::nearViewport() const {
-    const auto posAt = [this](int x,int y) {
-        return editor->SendScintilla(S::SCI_POSITIONFROMPOINT,x,y);
-    };
-    const int left = editor->marginWidth(0) + 6;
-    const QRect view = editor->viewport()->rect();
-    const long top = std::max(0L,posAt(left,0));
-    long bottom = posAt(view.right(),view.bottom());
-    if (bottom < top) bottom = editor->length();
-    auto begin = std::lower_bound(hits.cbegin(),hits.cend(),top,[](Match m,long p){return m.end <= p;});
-    auto end = std::upper_bound(begin,hits.cend(),bottom,[](long p,Match m){return p < m.start;});
-    const long caret = editor->SendScintilla(S::SCI_GETCURRENTPOS);
-    const long anchor = std::clamp(caret,top,bottom);
-    // Prefer a match already in view, including a line that is only partly visible.
-    if (begin == end) { begin = hits.cbegin(); end = hits.cend(); }
-    auto it = std::lower_bound(begin,end,anchor,[](Match m,long p){return m.end <= p;});
-    if (it == end) --it;
-    else if (it != begin && anchor < it->start && anchor - (it-1)->end < it->start - anchor) --it;
-    return int(it-hits.cbegin());
-}
-
 void FindBar::scan(bool go) {
-    clearMarks();
+    refreshTimer.stop();
     if (!editor || isHidden()) return;
-    const auto needle = find->text().toUtf8();
-    const int length = editor->length();
-    if (!needle.isEmpty()) {
-        editor->SendScintilla(S::SCI_SETSEARCHFLAGS,matchCase->isChecked() ? S::SCFIND_MATCHCASE : 0);
-        for (long pos = 0; pos < length;) {
-            editor->SendScintilla(S::SCI_SETTARGETSTART,pos);
-            editor->SendScintilla(S::SCI_SETTARGETEND,length);
-            long start = editor->SendScintilla(S::SCI_SEARCHINTARGET,needle.size(),needle.constData());
-            if (start < 0) break;
-            pos = editor->SendScintilla(S::SCI_GETTARGETEND);
-            if (pos <= start) break;
-            hits.append({int(start),int(pos)});
-            paint(Yellow,hits.last(),true); paint(Ink,hits.last(),true);
-        }
-    }
-    if (!hits.isEmpty()) choose(nearViewport(),go);
+    QScopedValueRollback<bool> guard(editing,true);
+    ed_search_scan(model,engine(*editor),slice(find->text().toUtf8()),matchCase->isChecked(),bounds(),go);
     updateMessage();
 }
-void FindBar::choose(int index,bool go) {
-    if (current >= 0) { paint(Green,hits[current],false); paint(Yellow,hits[current],true); }
-    current=index;
-    paint(Yellow,hits[index],false); paint(Green,hits[index],true);
-    if (go) {
-        QScopedValueRollback<bool> guard(editing,true);
-        editor->SendScintilla(S::SCI_GOTOPOS,hits[index].start);
-        editor->SendScintilla(S::SCI_SCROLLCARET);
-    }
-    status=Status::Results; updateMessage();
-}
 void FindBar::navigate(int step) {
+    if (!editor) return;
     if (refreshTimer.isActive()) scan();
-    if (!hits.isEmpty()) choose((current + step + hits.size()) % hits.size(),true);
+    QScopedValueRollback<bool> guard(editing,true);
+    ed_search_next(model,engine(*editor),step);
+    updateMessage();
 }
 void FindBar::replace(bool all) {
+    if (!editor) return;
     if (refreshTimer.isActive()) scan();
-    if (!editor || editor->isReadOnly() || current < 0) return;
     QScopedValueRollback<bool> guard(editing,true);
-    const auto bytes = replacement->text().toUtf8();
-    const int first = all ? 0 : current;
-    const int last = all ? int(hits.size())-1 : current;
-    qint64 size = editor->length();
-    for (int i=first;i<=last;++i) size += bytes.size()-(hits[i].end-hits[i].start);
-    if (size >= INT_MAX) { message->setText(Leditor::tr("The replacement exceeds the document size limit.")); return; }
-    const long resume = hits[first].start+bytes.size();
-    replaced = last-first+1;
-    editor->beginUndoAction();
-    for (int i=last;i>=first;--i) line_edits::replace(*editor,hits[i].start,hits[i].end,bytes);
-    editor->endUndoAction();
-    scan();
-    if (!all && !hits.isEmpty()) {
-        auto it = std::lower_bound(hits.cbegin(),hits.cend(),resume,[](Match m,long p){return m.start<p;});
-        choose(it == hits.cend() ? 0 : int(it-hits.cbegin()),true);
-    }
-    status = all ? Status::AllReplaced : Status::OneReplaced; updateMessage();
+    ed_search_replace(model,engine(*editor),slice(find->text().toUtf8()),matchCase->isChecked(),
+        bounds(),slice(replacement->text().toUtf8()),all);
+    updateMessage();
 }
 void FindBar::updateMessage() {
+    const auto result=ed_search_results(model);
     QString text, role;
-    if (status==Status::OneReplaced) { text=Leditor::tr("One occurrence was replaced."); role="notice"; }
-    else if (status==Status::AllReplaced) { text=Leditor::tr("All %1 occurrences were replaced.").arg(replaced); role="notice"; }
+    if (result.status==1) { text=Leditor::tr("One occurrence was replaced."); role="notice"; }
+    else if (result.status==2) { text=Leditor::tr("All %1 occurrences were replaced.").arg(result.replaced); role="notice"; }
+    else if (result.status==3) { text=Leditor::tr("The replacement exceeds the document size limit."); role="error"; }
     else if (find->text().isEmpty()) text=Leditor::tr("Search for a term");
-    else if (hits.isEmpty()) { text=Leditor::tr("No results found"); role="error"; }
-    else { text=Leditor::tr("%1 of %2 results").arg(current+1).arg(hits.size()); role="success"; }
+    else if (!result.total) { text=Leditor::tr("No results found"); role="error"; }
+    else { text=Leditor::tr("%1 of %2 results").arg(result.current).arg(result.total); role="success"; }
     if (message->property("role").toString() != role) {
         message->setProperty("role",role); message->style()->unpolish(message); message->style()->polish(message);
     }
     message->setText(text);
     for (auto *b : {static_cast<QAbstractButton *>(previous),static_cast<QAbstractButton *>(next),
                     static_cast<QAbstractButton *>(replaceOne),static_cast<QAbstractButton *>(replaceAll)})
-        b->setEnabled(!hits.isEmpty());
+        b->setEnabled(result.total > 0);
 }

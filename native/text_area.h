@@ -68,13 +68,13 @@ public:
             if (!(type & (SC_MOD_INSERTTEXT | SC_MOD_DELETETEXT))) return;
             stats.changed(pos, linesAdded);
             const int line = SendScintilla(SCI_LINEFROMPOSITION, pos);
-            if (linesAdded != 0) fullMeasure = true;
-            dirtyFirst = std::min(dirtyFirst, line);
-            dirtyLast = std::max(dirtyLast, line);
+            if (linesAdded != 0) widths.full = true;
+            widths.first = std::min(widths.first, line);
+            widths.last = std::max(widths.last, line);
             measureTimer.start(20);
         });
         connect(this, &QsciScintillaBase::SCN_ZOOM, this, [this] {
-            fullMeasure = true;
+            widths.full = true;
             measureTimer.start(20);
         });
         measureTimer.setSingleShot(true);
@@ -91,7 +91,7 @@ public:
     QByteArray diskHash;
     int zoomPercent = 100, baseSize = 1000;
     std::function<void(int)> zoomChanged;
-    std::function<void()> toggleExplorer, toggleFind;
+    std::function<void()> toggleExplorer, toggleFind, toggleLine;
     Theme theme = Theme::forDark(true);
     void colors(const Theme &t) {
         theme = t;
@@ -114,9 +114,8 @@ public:
         updateMargin();
         // Reuse the widest measured line while the wheel is moving.
         // Coalesce the exact full measurement until the gesture goes idle.
-        if (wrapMode() == WrapNone && widestLine < lines())
-            SendScintilla(SCI_SETSCROLLWIDTH, std::max(1, lineWidth(widestLine) + 1));
-        fullMeasure = true;
+        ed_width_hint(engine(*this),widths);
+        widths.full = true;
         measureTimer.start(180);
         if (zoomChanged) zoomChanged(zoomPercent);
     }
@@ -151,7 +150,7 @@ public:
         if (tabWidth() != width) stats.invalidate();
         setTabWidth(width);
         setIndentationWidth(width);
-        fullMeasure = true;
+        widths.full = true;
         measureTimer.start();
     }
 
@@ -165,23 +164,14 @@ public:
         showNumbers = numbers;
         updateMargin();
         setWrapMode(wrap ? WrapWord : WrapNone);
-        if (!wrap) { fullMeasure = true; measureTimer.start(); }
+        if (!wrap) { widths.full = true; measureTimer.start(); }
     }
 
     void loadText(Bytes text, int eol) {
-        SendScintilla(SCI_SETUNDOCOLLECTION, 0);
-        SendScintilla(SCI_CLEARALL);
-        if (text.len)
-            SendScintilla(SCI_ADDTEXT, text.len, reinterpret_cast<const char *>(text.data));
-        SendScintilla(SCI_SETUNDOCOLLECTION, 1);
-        SendScintilla(SCI_EMPTYUNDOBUFFER);
-        SendScintilla(SCI_SETEOLMODE, eol);
-        SendScintilla(SCI_GOTOPOS, 0);
-        SendScintilla(SCI_SETXOFFSET, 0);
-        SendScintilla(SCI_SETSAVEPOINT);
-        firstNumber = -1;
+        ed_load(engine(*this),text,eol);
+        margin.first = -1;
         updateNumbers();
-        fullMeasure = true;
+        widths.full = true;
         measureTimer.start();
     }
 
@@ -190,20 +180,15 @@ protected:
         if (!(event->modifiers() & Qt::ControlModifier)) { QsciScintilla::wheelEvent(event); return; }
         event->accept();
         if (snap.isValid() && snap.elapsed() < 180) return;
-        const double step = event->pixelDelta().y() ? event->pixelDelta().y() / 12.0 : event->angleDelta().y() / 24.0;
-        wheelRemainder += step;
-        const int whole = int(wheelRemainder);
-        if (!whole) return;
-        wheelRemainder -= whole;
-        int next = zoomPercent + whole;
-        if ((zoomPercent < 100 && next >= 100) || (zoomPercent > 100 && next <= 100)) {
-            next = 100; wheelRemainder = 0; snap.start();
-        }
-        setPercent(next);
+        const auto step = ed_wheel(zoomPercent,wheelRemainder,event->pixelDelta().y(),event->angleDelta().y());
+        wheelRemainder = step.remainder;
+        if (step.snap) snap.start();
+        if (step.percent != zoomPercent) setPercent(step.percent);
     }
     void keyPressEvent(QKeyEvent *event) override {
         const int key = event->key();
         const auto mods = event->modifiers();
+        if (key == Qt::Key_G && mods == Qt::ControlModifier && toggleLine) { toggleLine(); event->accept(); return; }
         if (event->matches(QKeySequence::Find) && toggleFind) { toggleFind(); event->accept(); return; }
         if (key == Qt::Key_D && mods == Qt::ControlModifier && toggleExplorer) {
             toggleExplorer(); event->accept(); return;
@@ -221,17 +206,9 @@ protected:
         else if (event->matches(QKeySequence::Paste)) paste();
         else if ((key == Qt::Key_Backtab || key == Qt::Key_Tab) &&
                  (mods == Qt::ShiftModifier || (key == Qt::Key_Backtab && !mods))) {
-            outdent();
+            ed_outdent(engine(*this));
         } else if (key == Qt::Key_Tab && !mods) {
-            const long start = SendScintilla(SCI_GETSELECTIONSTART);
-            const long end = SendScintilla(SCI_GETSELECTIONEND);
-            if (SendScintilla(SCI_LINEFROMPOSITION, start) != SendScintilla(SCI_LINEFROMPOSITION, end)) {
-                SendScintilla(SCI_TAB);
-            } else {
-                const QByteArray unit = indentationsUseTabs() ? QByteArray(1, '\t')
-                                                            : QByteArray(indentationWidth(), ' ');
-                SendScintilla(SCI_REPLACESEL, unit.constData());
-            }
+            ed_tab(engine(*this));
         } else {
             QsciScintilla::keyPressEvent(event);
             return;
@@ -242,7 +219,7 @@ protected:
     void changeEvent(QEvent *event) override {
         QsciScintilla::changeEvent(event);
         if (event->type() == QEvent::FontChange) {
-            fullMeasure = true;
+            widths.full = true;
             measureTimer.start(20);
         }
     }
@@ -251,76 +228,18 @@ private:
     QElapsedTimer snap;
     double wheelRemainder = 0;
     static constexpr int ActiveNumberStyle = 40;
-    int firstNumber = -1, lastNumber = -1, activeNumber = -1;
+    MarginRange margin;
     bool showNumbers = true;
-
     void updateNumbers() {
-        if (!showNumbers) return;
-        const long visible = SendScintilla(SCI_GETFIRSTVISIBLELINE);
-        const int first = SendScintilla(SCI_DOCLINEFROMVISIBLE, visible);
-        const int last = std::min<long>(lines() - 1, SendScintilla(SCI_DOCLINEFROMVISIBLE,
-                visible + SendScintilla(SCI_LINESONSCREEN) + 1));
-        const int active = SendScintilla(SCI_LINEFROMPOSITION, SendScintilla(SCI_GETCURRENTPOS));
-        if (first == firstNumber && last == lastNumber && active == activeNumber) return;
-        for (int line = first; line <= last; ++line) {
-            if (firstNumber >= 0 && line >= firstNumber && line <= lastNumber &&
-                line != active && line != activeNumber) continue;
-            setMarginText(line, QString::number(line + 1), line == active ? ActiveNumberStyle : STYLE_LINENUMBER);
-        }
-        firstNumber = first;
-        lastNumber = last;
-        activeNumber = active;
+        if (showNumbers) margin=ed_numbers(engine(*this),margin,STYLE_LINENUMBER,ActiveNumberStyle);
     }
-
-    void outdent() {
-        const long start = SendScintilla(SCI_GETSELECTIONSTART);
-        const long end = SendScintilla(SCI_GETSELECTIONEND);
-        const int first = SendScintilla(SCI_LINEFROMPOSITION, start);
-        int last = SendScintilla(SCI_LINEFROMPOSITION, end);
-        if (last > first && end == SendScintilla(SCI_POSITIONFROMLINE, last)) --last;
-        beginUndoAction();
-        for (int line = first; line <= last; ++line) {
-            const long begin = SendScintilla(SCI_POSITIONFROMLINE, line);
-            const long stop = std::min(SendScintilla(SCI_GETLINEINDENTPOSITION, line),
-                                       SendScintilla(SCI_FINDCOLUMN, line, indentationWidth()));
-            if (stop > begin) SendScintilla(SCI_DELETERANGE, begin, stop - begin);
-        }
-        endUndoAction();
-    }
-
     void updateMargin() {
         if (showNumbers) setMarginWidth(0, QString(QString::number(lines()).size() + 1, '9'));
         else setMarginWidth(0, 0);
-        firstNumber = -1;
+        margin.first = -1;
         updateNumbers();
     }
     QTimer measureTimer;
-    int widestLine = 0, widest = 0;
-    int dirtyFirst = INT_MAX, dirtyLast = 0;
-    bool fullMeasure = true;
-
-    int lineWidth(int line) const {
-        const long end = SendScintilla(SCI_GETLINEENDPOSITION, line);
-        const long start = SendScintilla(SCI_POSITIONFROMLINE, line);
-        return SendScintilla(SCI_POINTXFROMPOSITION, 0UL, end)
-             - SendScintilla(SCI_POINTXFROMPOSITION, 0UL, start);
-    }
-    void measure() {
-        if (wrapMode() != WrapNone) return;
-        const int last = lines() - 1;
-        if (!fullMeasure && dirtyFirst <= widestLine && widestLine <= dirtyLast) {
-            // A shorter former maximum can expose a different widest line.
-            fullMeasure = lineWidth(widestLine) < widest;
-        }
-        int first = dirtyFirst, end = std::min(last, dirtyLast);
-        if (fullMeasure) { first = 0; end = last; widest = 0; widestLine = 0; }
-        for (int line = first; line <= end; ++line) {
-            int width = lineWidth(line);
-            if (width >= widest) { widest = width; widestLine = line; }
-        }
-        SendScintilla(SCI_SETSCROLLWIDTH, std::max(1, widest + 1));
-        dirtyFirst = INT_MAX;
-        dirtyLast = 0;
-        fullMeasure = false;
-    }
+    WidthCache widths;
+    void measure() { widths=ed_measure(engine(*this),widths); }
 };

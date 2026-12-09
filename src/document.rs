@@ -1,5 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-use std::{fs, io, path::Path};
+use std::{
+    fs,
+    io::{self, Read},
+    path::Path,
+};
 
 const BOM: &[u8] = b"\xef\xbb\xbf";
 
@@ -25,14 +29,30 @@ pub struct Loaded {
 impl Loaded {
     pub fn open(path: String) -> Result<Self, OpenError> {
         let file = Path::new(&path);
-        let meta = fs::metadata(file).map_err(OpenError::Io)?;
+        if !fs::metadata(file).map_err(OpenError::Io)?.is_file() {
+            return Err(OpenError::NotRegular);
+        }
+        let mut handle = fs::File::open(file).map_err(OpenError::Io)?;
+        let meta = handle.metadata().map_err(OpenError::Io)?;
         if !meta.is_file() {
             return Err(OpenError::NotRegular);
         }
-        if meta.len() >= i32::MAX as u64 {
+        let mut bytes = Vec::new();
+        (&mut handle)
+            .take(16_384)
+            .read_to_end(&mut bytes)
+            .map_err(OpenError::Io)?;
+        if crate::file_kind::binary(&path, &bytes) {
+            return Err(OpenError::InvalidUtf8);
+        }
+        let limit = i32::MAX as u64;
+        if meta.len() >= limit {
             return Err(OpenError::TooLarge);
         }
-        let bytes = fs::read(file).map_err(OpenError::Io)?;
+        handle
+            .take(limit - bytes.len() as u64)
+            .read_to_end(&mut bytes)
+            .map_err(OpenError::Io)?;
         Self::from_bytes(path, bytes)
     }
 

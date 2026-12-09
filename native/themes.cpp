@@ -77,7 +77,7 @@ void Window::applyTheme() {
         "QsciScintilla#editor {border:1px solid @border;background:@paper;}"
         "#unsupportedSurface,#unsupportedSurface QLabel {background:@paper;color:@ink;font-weight:bold;}"
         "#dirtyDot {color:@gold;background:transparent;} #footer QLabel {color:@muted;} #saveStatus {padding:0 3px;}"
-        "#findBar {background:@window;border-top:1px solid @border;} #findBar QLabel {color:@ink;}"
+        "#lineBar,#findBar {background:@window;border-top:1px solid @border;} #findBar QLabel {color:@ink;}"
         "#findBar QLabel[role=error] {color:@error;} #findBar QLabel[role=success] {color:@success;}"
         "#findBar QLabel[role=notice] {color:@gold;}");
     for (auto token : {qMakePair("@window",t.window),qMakePair("@ink",t.ink),qMakePair("@margin",t.margin),
@@ -92,5 +92,6 @@ void Window::applyTheme() {
         a->colors(t);
         if (a->unsupported) tabs->setTabTextColor(tabs->indexOfPage(a),QColor(t.error));
     }
+    minimap->update(); lineBar->translate();
     updateFooter();
 }

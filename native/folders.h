@@ -18,9 +18,10 @@ public:
     void createSelected(bool directory);
     void run(FileCommand command, const QString &path, QString root);
     void reconcileRoots(const QString &from, const QString &to);
-private:
-    QByteArray cutToken;
-    void transfer(const QString &from, const QString &to, bool move);
+    QByteArray cutToken,reply;
     void error(const QString &message);
+private:
+    void transfer(const QString &from, const QString &to, bool move);
     void context(ExplorerTree *tree, QPoint pos);
 };
+extern "C" void ed_explorer(Folders *,FileCommand,Bytes,Bytes,bool);

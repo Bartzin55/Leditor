@@ -12,6 +12,7 @@
 class FindBar : public QWidget {
 public:
     explicit FindBar(QWidget *parent = nullptr);
+    ~FindBar() override { ed_search_free(model); }
     void attach(TextArea *area);
     void toggle();
     void translate();
@@ -19,8 +20,6 @@ protected:
     void resizeEvent(QResizeEvent *event) override;
     bool eventFilter(QObject *object, QEvent *event) override;
 private:
-    struct Match { int start, end; };
-    enum class Status { Results, OneReplaced, AllReplaced };
     enum Indicator { Yellow = 8, Green, Ink };
     QLineEdit *find, *replacement;
     QToolButton *previous, *next;
@@ -30,17 +29,13 @@ private:
     QGridLayout *grid;
     bool compact = false;
     QPointer<TextArea> editor;
-    QVector<Match> hits;
-    int current = -1, replaced = 0;
-    Status status = Status::Results;
+    SearchModel *model=ed_search_new();
+    SearchBounds bounds() const;
     QTimer refreshTimer;
     QMetaObject::Connection changed, moved;
     bool editing = false;
     void clearMarks();
-    void paint(int indicator, Match range, bool fill);
     void scan(bool go = false);
-    int nearViewport() const;
-    void choose(int index, bool go);
     void navigate(int step);
     void replace(bool all);
     void updateMessage();

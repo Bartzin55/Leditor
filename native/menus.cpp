@@ -21,10 +21,12 @@ void Window::changeLanguage(const QString &code) {
         action->menu()->deleteLater();
     }
     createMenus();
+    explorerLabels();
     plus->setAccessibleName(Leditor::tr("New tab"));
     plus->setToolTip(plus->accessibleName());
     for (int i = 0; i < tabs->count(); ++i) {
         auto *area = static_cast<TextArea *>(tabs->tabData(i).value<QWidget *>());
+        if (area->unsupported) area->unsupported->setText(Leditor::tr("Unsupported File format"));
         if (area->defaultTitle) {
             area->displayName = Leditor::tr("Untitled");
             tabs->setTabText(i, area->displayName);
@@ -48,7 +50,13 @@ void Window::createMenus() {
     add(Leditor::tr("&Open file…"), QKeySequence::Open, Action::Open);
     file->addAction(Leditor::tr("Open folder…"), this, [this] {
         const QString dir = QFileDialog::getExistingDirectory(this, Leditor::tr("Open folder"));
-        if (!dir.isEmpty()) folders->open(dir);
+        if (!dir.isEmpty()) { folders->open(dir); setExplorer(true); }
+    });
+    closeRoot = file->addAction(Leditor::tr("Close folder"),this,[this]{folders->closeRoot(folders->currentIndex());});
+    closeRoot->setEnabled(folders->count() > 0);
+    file->addAction(Leditor::tr("New folder…"),this,[this]{
+        const QString parent = QFileDialog::getExistingDirectory(this,Leditor::tr("Choose parent folder"));
+        if (!parent.isEmpty()) { folders->createIn(parent,true,true); if (folders->count()) setExplorer(true); }
     });
     closeFile = add(Leditor::tr("&Close file"), QKeySequence(QStringLiteral("Ctrl+W")), Action::Close);
     file->addSeparator();
@@ -56,6 +64,8 @@ void Window::createMenus() {
     saveAs = add(Leditor::tr("Save &as…"), QKeySequence(QStringLiteral("Ctrl+Shift+S")), Action::SaveAs);
     createEditMenu();
     auto *view = menuBar()->addMenu(Leditor::tr("&View"));
+    auto *toggle = view->addAction(Leditor::tr("Toggle File Explorer"),this,[this]{setExplorer(panel->isHidden());});
+    toggle->setShortcut(QKeySequence("Ctrl+D"));
     numbers = view->addAction(Leditor::tr("Line numbers"));
     wrap = view->addAction(Leditor::tr("Word wrap"));
     numbers->setCheckable(true);
@@ -93,6 +103,7 @@ void Window::createMenus() {
 
 void Window::createEditMenu() {
     auto *edit = menuBar()->addMenu(Leditor::tr("&Edit"));
+    editCommands = edit->menuAction();
     undo = edit->addAction(Leditor::tr("Undo"));
     redo = edit->addAction(Leditor::tr("Redo"));
     undo->setShortcut(QKeySequence(QStringLiteral("Ctrl+Z")));
@@ -181,7 +192,8 @@ void Window::tabMenu(QPoint pos) {
     auto *target = static_cast<TextArea *>(tabs->tabData(index).value<QWidget *>());
     QMenu menu(this);
     auto add = [&](const QString &label, Action action) {
-        menu.addAction(label, this, [this, target, action] { onTab(target, action); });
+        auto *item = menu.addAction(label, this, [this, target, action] { onTab(target, action); });
+        if (target->unsupported && (action == Action::Save || action == Action::SaveAs || action == Action::Duplicate)) item->setEnabled(false);
     };
     add(Leditor::tr("Close"), Action::Close);
     add(Leditor::tr("Close all"), Action::CloseAll);
@@ -248,6 +260,13 @@ void Window::shortcuts() {
     for (auto *cmd : engine->standardCommands()->commands()) {
         add(QKeySequence(cmd->key()), cmd->description());
         add(QKeySequence(cmd->alternateKey()), cmd->description());
+    }
+    for (const auto &key : {"Ctrl+C","Ctrl+X","Ctrl+V","Delete","F2","F12"}) {
+        const int row = table->rowCount(); table->insertRow(row);
+        table->setItem(row,0,new QTableWidgetItem(QString::fromLatin1(key)));
+        QString label = QString(key) == "Ctrl+C" ? Leditor::tr("Copy") : QString(key) == "Ctrl+X" ? Leditor::tr("Cut") :
+            QString(key) == "Ctrl+V" ? Leditor::tr("Paste") : QString(key) == "Delete" ? Leditor::tr("Delete") : Leditor::tr("Rename…");
+        table->setItem(row,1,new QTableWidgetItem(Leditor::tr("File Explorer") + " · " + label));
     }
     table->resizeColumnsToContents();
     table->horizontalHeader()->setStretchLastSection(true);

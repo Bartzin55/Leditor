@@ -254,10 +254,6 @@
 %1</translation>
     </message>
     <message>
-        <source>This file is not valid UTF-8.</source>
-        <translation>Este archivo no contiene texto UTF-8 válido.</translation>
-    </message>
-    <message>
         <source>Select a regular text file.</source>
         <translation>Selecciona un archivo de texto normal.</translation>
     </message>
@@ -286,8 +282,8 @@
         <translation>⚠ Hay cambios sin guardar</translation>
     </message>
     <message>
-        <source>Encoding: %1 · EOL: %2 · Format: %3</source>
-        <translation>Codificación: %1 · EOL: %2 · Formato: %3</translation>
+        <source>Encoding: %1 · EOL: %2 · Format: %3 · Zoom: %4%</source>
+        <translation>Codificación: %1 · EOL: %2 · Formato: %3 · Zoom: %4%</translation>
     </message>
     <message>
         <source>Open folder…</source>
@@ -382,6 +378,80 @@
     <message>
         <source>The file on disk has changed or is missing. Save your version to this path?</source>
         <translation>El archivo del disco ha cambiado o ya no está disponible. ¿Guardar tu versión en esta ruta?</translation>
+    </message>
+    <message>
+        <source>Explorer</source>
+        <translation>Explorador</translation>
+    </message>
+    <message>
+        <source>Toggle File Explorer</source>
+        <translation>Mostrar/ocultar explorador de archivos</translation>
+    </message>
+    <message>
+        <source>New file…</source>
+        <translation>Nuevo archivo…</translation>
+    </message>
+    <message>
+        <source>New folder…</source>
+        <translation>Nueva carpeta…</translation>
+    </message>
+    <message>
+        <source>Invalid source or file name.</source>
+        <translation>Origen o nombre de archivo no válido.</translation>
+    </message>
+    <message>
+        <source>An item with that name already exists.</source>
+        <translation>Ya existe un elemento con ese nombre.</translation>
+    </message>
+    <message>
+        <source>Choose a destination outside the source folder.</source>
+        <translation>Elija un destino fuera de la carpeta de origen.</translation>
+    </message>
+    <message>
+        <source>Copy path</source>
+        <translation>Copiar ruta</translation>
+    </message>
+    <message>
+        <source>Copy absolute path</source>
+        <translation>Copiar ruta absoluta</translation>
+    </message>
+    <message>
+        <source>Copy relative path</source>
+        <translation>Copiar ruta relativa</translation>
+    </message>
+    <message>
+        <source>File Explorer</source>
+        <translation>Explorador de archivos</translation>
+    </message>
+    <message>
+        <source>Could not create the folder. Check its name and permissions.</source>
+        <translation>No se pudo crear la carpeta. Compruebe el nombre y los permisos.</translation>
+    </message>
+    <message>
+        <source>This item no longer exists.</source>
+        <translation>Este elemento ya no existe.</translation>
+    </message>
+    <message>
+        <source>Move this item to the trash?
+%1</source>
+        <translation>¿Mover este elemento a la papelera?
+%1</translation>
+    </message>
+    <message>
+        <source>Open tabs have unsaved edits. Their contents will be kept as drafts.</source>
+        <translation>Hay pestañas con cambios pendientes. Su contenido se conservará como borrador.</translation>
+    </message>
+    <message>
+        <source>Unsupported File format</source>
+        <translation>Formato de archivo no compatible</translation>
+    </message>
+    <message>
+        <source>Close folder</source>
+        <translation>Cerrar carpeta</translation>
+    </message>
+    <message>
+        <source>Choose parent folder</source>
+        <translation>Elegir carpeta de destino</translation>
     </message>
 </context>
 </TS>

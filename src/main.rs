@@ -3,22 +3,17 @@
 mod document;
 mod ui;
 
-use document::{Document, Loaded, OpenError};
+use document::{Loaded, OpenError};
 use ui::{Action, Choice, View};
 
-#[derive(Default)]
-struct Editor {
-    documents: Vec<Document>,
-}
+struct Editor;
 
 impl Editor {
     fn save(&mut self, view: &mut View, save_as: bool) -> bool {
-        let Some(doc) = self.documents.get_mut(view.active()) else {
-            return false;
-        };
-        let path = match doc.path.as_deref() {
+        let current = view.path();
+        let path = match current.as_deref() {
             Some(path) if !save_as => path.to_owned(),
-            _ => match view.choose_save(doc.path.as_deref()) {
+            _ => match view.choose_save(current.as_deref()) {
                 Some(path) => path,
                 None => return false,
             },
@@ -27,12 +22,11 @@ impl Editor {
             return false;
         }
         view.saved(&path);
-        doc.path = Some(path);
         true
     }
 
     fn may_leave(&mut self, view: &mut View) -> bool {
-        if self.documents.get(view.active()).is_none() || !view.needs_prompt() {
+        if view.active() >= view.count() || !view.needs_prompt() {
             return true;
         }
         match view.confirm() {
@@ -46,7 +40,6 @@ impl Editor {
         match action {
             Action::New => {
                 view.show_document(None, &[], false);
-                self.documents.push(Document::default());
             }
             Action::Open => {
                 let Some(path) = view.choose_open() else {
@@ -56,11 +49,15 @@ impl Editor {
                     view.select(index);
                     return true;
                 }
-                match Loaded::open(path) {
+                if view.binary(&path) {
+                    view.unsupported(&path);
+                    return true;
+                }
+                match Loaded::open(path.clone()) {
                     Ok(file) => {
                         view.show_document(file.meta.path.as_deref(), file.text(), file.meta.bom);
-                        self.documents.push(file.meta);
                     }
+                    Err(OpenError::InvalidUtf8) => view.unsupported(&path),
                     Err(error) => {
                         view.open_error(&error);
                         return false;
@@ -69,38 +66,25 @@ impl Editor {
             }
             Action::Close if self.may_leave(view) => {
                 let index = view.active();
-                if index >= self.documents.len() {
+                if index >= view.count() {
                     return false;
                 }
-                self.documents.remove(index);
                 view.close_tab();
             }
             Action::Duplicate => {
-                if self.documents.get(view.active()).is_none() {
+                if view.active() >= view.count() {
                     return false;
                 }
                 view.duplicate();
-                self.documents.push(Document::default());
             }
-            Action::Rename => {
-                let Some(doc) = self.documents.get_mut(view.active()) else {
-                    return false;
-                };
-                // The native dialog applies the rename only after checking the destination.
-                let Some(name) = view.rename() else {
-                    return false;
-                };
-                if doc.path.is_some() {
-                    doc.path = Some(name);
-                }
-            }
+            Action::Rename => return view.rename().is_some(),
             Action::CloseAll | Action::Quit => {
                 if action == Action::CloseAll && !view.confirm_close_all() {
                     return false;
                 }
                 let previous = view.active();
                 // Preflight every tab before removing any. Cancel keeps all buffers.
-                for index in 0..self.documents.len() {
+                for index in 0..view.count() {
                     view.select(index);
                     if !self.may_leave(view) {
                         view.select(previous);
@@ -108,8 +92,8 @@ impl Editor {
                     }
                 }
                 if action == Action::CloseAll {
-                    while self.documents.pop().is_some() {
-                        view.select(self.documents.len());
+                    while view.count() > 0 {
+                        view.select(view.count() - 1);
                         view.close_tab();
                     }
                 }
@@ -117,14 +101,13 @@ impl Editor {
             Action::Save | Action::SaveAs => return self.save(view, action == Action::SaveAs),
             _ => return false,
         }
-        if self.documents.is_empty() && matches!(action, Action::Close | Action::CloseAll) {
+        if view.count() == 0 && matches!(action, Action::Close | Action::CloseAll) {
             view.show_document(None, &[], false);
-            self.documents.push(Document::default());
         }
         true
     }
 }
 
 fn main() {
-    std::process::exit(ui::run(&mut Editor::default()));
+    std::process::exit(ui::run(&mut Editor));
 }

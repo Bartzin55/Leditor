@@ -76,10 +76,22 @@ int main(int argc, char **argv) {
     area.setPercent(135);
     check(area.SendScintilla(S::SCI_STYLEGETSIZEFRACTIONAL, 0) ==
           area.SendScintilla(S::SCI_STYLEGETSIZEFRACTIONAL, S::STYLE_LINENUMBER), "proportional margin zoom");
+    area.resize(480, 240);
+    area.setText(QStringLiteral("sample\n").repeated(120));
     area.show();
     app.processEvents();
-    const auto *numbers = area.findChild<QWidget *>("lineNumbers");
-    check(numbers && numbers->isVisible() && numbers->x() > area.viewport()->geometry().right(),
-          "line numbers follow the right edge of the editing area");
+    for (bool wrap : {false,true}) {
+        area.configure(false,wrap);
+        check(area.marginWidth(0) == 0, "disable line numbers");
+        area.configure(true,wrap);
+        area.setCursorPosition(91,0);
+        area.ensureCursorVisible();
+        app.processEvents();
+        area.viewport()->repaint();
+        check(area.marginWidth(0) > 0 && area.SendScintilla(S::SCI_GETMARGINRIGHT) < area.marginWidth(0),
+              "numbers use Scintilla's left margin");
+        check(area.SendScintilla(S::SCI_MARGINGETSTYLE,91) == 40 &&
+              area.SendScintilla(S::SCI_MARGINGETTEXT,91) == 2, "active line 92 in the left margin");
+    }
     return 0;
 }

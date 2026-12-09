@@ -62,6 +62,10 @@ extern "C" {
         spanish: Bytes,
         version: Bytes,
     ) -> i32;
+    fn ui_count(w: *mut c_void) -> i32;
+    fn ui_path(w: *mut c_void) -> Bytes;
+    fn ui_binary(path: Bytes) -> bool;
+    fn ui_unsupported(w: *mut c_void, path: Bytes);
     fn ui_needs_prompt(w: *mut c_void) -> bool;
     fn ui_confirm(w: *mut c_void) -> Choice;
     fn ui_choose(w: *mut c_void, save: bool, current: Bytes) -> Bytes;
@@ -81,6 +85,18 @@ extern "C" {
 pub struct View(*mut c_void);
 
 impl View {
+    pub fn count(&self) -> usize {
+        unsafe { ui_count(self.0) as usize }
+    }
+    pub fn path(&self) -> Option<String> {
+        Self::owned_path(unsafe { ui_path(self.0) })
+    }
+    pub fn binary(&self, path: &str) -> bool {
+        unsafe { ui_binary(path.into()) }
+    }
+    pub fn unsupported(&mut self, path: &str) {
+        unsafe { ui_unsupported(self.0, path.into()) }
+    }
     pub fn needs_prompt(&self) -> bool {
         unsafe { ui_needs_prompt(self.0) }
     }

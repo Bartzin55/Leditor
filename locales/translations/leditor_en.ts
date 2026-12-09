@@ -72,10 +72,6 @@
 %1</translation>
     </message>
     <message>
-        <source>This file is not valid UTF-8.</source>
-        <translation>This file is not valid UTF-8.</translation>
-    </message>
-    <message>
         <source>This file exceeds the editor's size limit.</source>
         <translation>This file exceeds the editor's size limit.</translation>
     </message>
@@ -286,8 +282,8 @@
         <translation>⚠ There are unsaved changes</translation>
     </message>
     <message>
-        <source>Encoding: %1 · EOL: %2 · Format: %3</source>
-        <translation>Encoding: %1 · EOL: %2 · Format: %3</translation>
+        <source>Encoding: %1 · EOL: %2 · Format: %3 · Zoom: %4%</source>
+        <translation>Encoding: %1 · EOL: %2 · Format: %3 · Zoom: %4%</translation>
     </message>
     <message>
         <source>Open folder…</source>
@@ -382,6 +378,80 @@
     <message>
         <source>The file on disk has changed or is missing. Save your version to this path?</source>
         <translation>The file on disk has changed or is missing. Save your version to this path?</translation>
+    </message>
+    <message>
+        <source>Explorer</source>
+        <translation>Explorer</translation>
+    </message>
+    <message>
+        <source>Toggle File Explorer</source>
+        <translation>Toggle File Explorer</translation>
+    </message>
+    <message>
+        <source>New file…</source>
+        <translation>New file…</translation>
+    </message>
+    <message>
+        <source>New folder…</source>
+        <translation>New folder…</translation>
+    </message>
+    <message>
+        <source>Invalid source or file name.</source>
+        <translation>Invalid source or file name.</translation>
+    </message>
+    <message>
+        <source>An item with that name already exists.</source>
+        <translation>An item with that name already exists.</translation>
+    </message>
+    <message>
+        <source>Choose a destination outside the source folder.</source>
+        <translation>Choose a destination outside the source folder.</translation>
+    </message>
+    <message>
+        <source>Copy path</source>
+        <translation>Copy path</translation>
+    </message>
+    <message>
+        <source>Copy absolute path</source>
+        <translation>Copy absolute path</translation>
+    </message>
+    <message>
+        <source>Copy relative path</source>
+        <translation>Copy relative path</translation>
+    </message>
+    <message>
+        <source>File Explorer</source>
+        <translation>File Explorer</translation>
+    </message>
+    <message>
+        <source>Could not create the folder. Check its name and permissions.</source>
+        <translation>Could not create the folder. Check its name and permissions.</translation>
+    </message>
+    <message>
+        <source>This item no longer exists.</source>
+        <translation>This item no longer exists.</translation>
+    </message>
+    <message>
+        <source>Move this item to the trash?
+%1</source>
+        <translation>Move this item to the trash?
+%1</translation>
+    </message>
+    <message>
+        <source>Open tabs have unsaved edits. Their contents will be kept as drafts.</source>
+        <translation>Open tabs have unsaved edits. Their contents will be kept as drafts.</translation>
+    </message>
+    <message>
+        <source>Unsupported File format</source>
+        <translation>Unsupported File format</translation>
+    </message>
+    <message>
+        <source>Close folder</source>
+        <translation>Close folder</translation>
+    </message>
+    <message>
+        <source>Choose parent folder</source>
+        <translation>Choose parent folder</translation>
     </message>
 </context>
 </TS>

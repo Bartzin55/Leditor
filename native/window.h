@@ -5,6 +5,7 @@
 #include "folders.h"
 #include "session.h"
 #include <QMainWindow>
+#include <QFileSystemWatcher>
 #include <QMenu>
 #include <QSettings>
 #include <QSpinBox>
@@ -22,7 +23,7 @@ struct Window : QMainWindow {
     void addDocument(QString path, Bytes bytes, int eol);
     void nameDocument(const QString &path, const QString &alias = {});
     void removeDocument();
-    // Stack order matches Rust's document vector. Tab order is purely visual.
+    // Controller indices use stack order; dragging a tab only changes its visual position.
     int activeDocument() const { return stack->currentIndex(); }
     void selectDocument(int index) { tabs->setCurrentIndex(tabs->indexOfPage(stack->widget(index))); }
     int documentIndex(TextArea *area) const { return stack->indexOf(area); }
@@ -43,6 +44,11 @@ struct Window : QMainWindow {
     void createEditMenu();
     void changeLanguage(const QString &code);
     void connectEditorMenu(TextArea *area);
+    void setExplorer(bool visible);
+    void trackPaths();
+    void reconcile(const QString &from, const QString &to);
+    void checkPaths();
+    void explorerLabels();
     void tabMenu(QPoint pos);
     void onTab(TextArea *target, Action action);
     void shortcuts();
@@ -66,6 +72,13 @@ private:
     QSpinBox *width, *zoomBox;
     QAction *automatic, *restore, *matchBraces, *showSpace, *guides, *pairs, *trim;
     Folders *folders;
+    QWidget *panel;
+    QLabel *explorerTitle;
+    QToolButton *reveal, *collapse, *newFileButton, *newFolderButton;
+    QAction *editCommands = nullptr;
+    QAction *closeRoot = nullptr;
+    QFileSystemWatcher watcher;
+    QTimer pathTimer;
     Session session;
     QTimer checkpointTimer;
     QCborArray missingTabs;

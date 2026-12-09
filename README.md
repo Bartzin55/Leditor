@@ -1,4 +1,4 @@
-# Leditor 0.5.0-alpha
+# Leditor 0.6.0-alpha
 
 Editor de texto UTF-8 para Linux e Windows. O editor usa Qt 6 Widgets e QScintilla 2 e funciona offline. Cada aba mantém seu documento, cursor e histórico de edição. A interface está disponível em inglês, português brasileiro e espanhol. O editor abre com uma aba vazia pronta para digitar.
 
@@ -49,7 +49,7 @@ Na primeira execução, o editor abre uma aba **Sem título** (Untitled / Sin t�
 | --- | --- |
 | New file | Abre um documento vazio chamado Untitled. Com a restauração de sessão ligada, o rascunho pode ser recuperado antes do primeiro salvamento. |
 | Open file… | Abre o seletor de arquivos do Qt com integração nativa quando disponível. Valida o UTF-8 e abre uma aba. Reabrir o mesmo arquivo seleciona a aba existente. |
-| Open folder… | Abre uma pasta no painel lateral. Cada raiz tem uma aba com botão de fechamento. Expanda os diretórios e use duplo clique para abrir um arquivo no editor. |
+| Open folder… | Abre uma pasta no painel lateral. A árvore inclui a própria raiz. Com várias pastas abertas, cada raiz tem uma aba. Expanda os diretórios e use duplo clique para abrir um arquivo no editor. |
 | Close file | Fecha a aba ativa. Ao fechar a última aba, abre um novo documento vazio. |
 | Save | Grava no caminho atual. No primeiro salvamento, abre Save as. |
 | Save as… | Permite escolher nome e pasta. Após a gravação, o documento passa a usar esse caminho. |
@@ -99,7 +99,7 @@ O comando atua sobre a seleção. Sem seleção, usa a palavra sob o cursor, inc
 | Car / Ch | Quantidade de pontos de código Unicode. Um emoji simples conta como um caractere. LF conta como um, CRLF como dois. O BOM é preservado no arquivo e fica fora da contagem do texto. |
 | Linha atual / Coluna atual | Posição no documento, começando em 1. A quebra visual de linha mantém a numeração lógica. |
 | Status | Um aviso amarelo indica alterações pendentes. Durante a escrita aparece o símbolo de salvamento. O campo fica vazio quando o documento está em dia. |
-| Codificação, EOL e formato | O editor trabalha em UTF-8. EOL mostra a convenção para novas quebras (LF, CRLF ou CR para arquivos antigos). O formato é identificado pela extensão do nome, por exemplo Markdown (.md), C (.c) ou Rust (.rs). |
+| Codificação, EOL, formato e zoom | O editor trabalha em UTF-8. EOL mostra a convenção para novas quebras (LF, CRLF ou CR para arquivos antigos). O formato é identificado pela extensão do nome, por exemplo Markdown (.md), C (.c) ou Rust (.rs). À direita do formato, o rodapé mostra o percentual de zoom da aba ativa. |
 
 Com uma seleção ativa, somente os três primeiros contadores ficam em azul-claro. A posição do cursor continua identificando a extremidade ativa da seleção.
 
@@ -122,7 +122,7 @@ Em **Outros**, **Salvamento automático** e **Restaurar sessão** começam ligad
 
 ### Zoom e exibição
 
-**Exibir → Zoom** aceita percentuais inteiros de **5% a 800%**. O padrão é **100%**. O texto e a numeração à direita da aba ativa usam a mesma escala. O último percentual escolhido é o padrão para novas abas.
+**Exibir → Zoom** aceita percentuais inteiros de **5% a 800%**. O padrão é **100%**. O texto e a numeração à esquerda da aba ativa usam a mesma escala. O último percentual escolhido é o padrão para novas abas.
 
 | Comando | Efeito |
 | --- | --- |
@@ -139,6 +139,22 @@ Em **Exibir**, é possível alternar separadamente o realce dos pares de parênt
 - **Remover espaços no fim das linhas ao salvar** começa desligado. Quando ativado, remove espaços e tabulações finais, mantendo as quebras de linha. No salvamento em segundo plano, espaços que você ainda está digitando no fim da linha são conservados até mudar de linha ou salvar explicitamente.
 - **Ordenar linhas selecionadas** ordena as linhas lógicas atingidas pela seleção e conserva a sequência original de separadores LF, CRLF ou CR.
 - **Ordenar caracteres selecionados** ordena os grafemas da seleção, mantendo acentos combinantes e sequências de emoji unidos. As quebras de linha mantêm o lugar. Ambas as ordenações seguem a comparação alfabética da localidade do sistema, ignoram diferenças de caixa e podem ser desfeitas em uma única operação.
+
+## Explorador de arquivos
+
+**Arquivo → Abrir pasta** adiciona uma raiz ao painel esquerdo. **Nova pasta** permite escolher a pasta pai e abre a pasta criada no explorador. **Fechar pasta** remove a raiz atual do painel e mantém as abas de documentos. O botão de seta e **Ctrl+D** ocultam ou mostram o painel. A restauração de sessão mantém as raízes abertas.
+
+Um clique seleciona um item e expande ou recolhe uma pasta. Um duplo clique em arquivo abre uma aba ou ativa a aba existente. O modelo de arquivos do Qt acompanha mudanças no disco. Arquivos incompatíveis abrem uma aba de aviso com título vermelho tanto pelo explorador quanto pelo seletor de arquivos.
+
+Os botões de criação usam a pasta selecionada ou a pasta que contém o arquivo selecionado. O menu de contexto permite criar, renomear, recortar, copiar, colar, duplicar arquivos, excluir e copiar caminhos. O caminho relativo inclui a raiz, por exemplo `Projeto//src/main.c`. Duplicatas recebem um sufixo numérico, como `texto-2.txt`.
+
+| Atalho com foco na árvore | Ação |
+| --- | --- |
+| Ctrl+C / Ctrl+X / Ctrl+V | Copiar, recortar ou colar o item. |
+| F2 ou F12 | Renomear o item selecionado. |
+| Delete | Confirmar o envio à lixeira. |
+
+Arraste um item sobre uma pasta para movê-lo. O contorno azul identifica o destino. A gravação recusa conflitos de nome. Cópias de diretórios são preparadas em uma pasta temporária antes de aparecerem no destino. Movimentos entre sistemas de arquivos são recusados quando não há renomeação atômica. Se a lixeira estiver indisponível, o editor informa o erro e conserva o original. Mover ou renomear pelo explorador atualiza os caminhos nas abas. Excluir o arquivo mantém o texto aberto como rascunho, inclusive quando a exclusão acontece em outro aplicativo.
 
 ## Arquivos e gravação
 
@@ -157,7 +173,8 @@ Em **Exibir**, é possível alternar separadamente o realce dos pares de parênt
 | `native/bridge.h` | Contrato C entre o Rust e o adaptador C++. |
 | `native/window.cpp` e `native/menus.cpp` | Janela, ações, atalhos e integração com os documentos. |
 | `native/session.h`, `native/persistence.cpp` e `native/file_save.h` | Sessão local, temporizadores, proteção contra alterações externas e gravação atômica. |
-| `native/folders.h` | Raízes e árvores de diretórios com o modelo de arquivos do Qt. |
+| `native/folders.cpp`, `native/explorer_tree.h` e `native/explorer_window.cpp` | Comandos da árvore, arraste, sincronização de caminhos e painel. |
+| `native/file_ops.h` | Validação de destinos, cópia temporária e movimentação sem substituir o destino. |
 | `native/line_edits.h` | Ordenação, pares de delimitadores e limpeza de espaços finais. |
 | `native/tab_bar.h` | Abas, indicador de alteração e botão de fechamento. |
 | `native/text_area.h` | Configuração do QScintilla e cálculo da extensão de rolagem com as medidas do motor. |
@@ -195,6 +212,8 @@ Os testes Rust cobrem UTF-8 inválido, preservação de bytes/BOM e seleção da
 ```sh
 c++ -std=c++17 -fPIC tests/editor_checks.cpp -o /tmp/leditor-editor-checks $(pkg-config --cflags --libs Qt6Widgets) -lqscintilla2_qt6
 QT_QPA_PLATFORM=offscreen /tmp/leditor-editor-checks
+c++ -std=c++17 -fPIC tests/explorer_files.cpp -o /tmp/leditor-explorer-checks $(pkg-config --cflags --libs Qt6Widgets)
+/tmp/leditor-explorer-checks
 ```
 
 ## Licença

@@ -111,8 +111,9 @@ public:
         const QString ink = dirty && !saving ? QStringLiteral("color:#ffe88b") : QString();
         if (status->styleSheet() != ink) status->setStyleSheet(ink);
         const long eol = editor.SendScintilla(S::SCI_GETEOLMODE);
-        metadata->setText(Leditor::tr("Encoding: %1 · EOL: %2 · Format: %3").arg("UTF-8",
-                  eol == S::SC_EOL_CRLF ? "CRLF" : eol == S::SC_EOL_CR ? "CR" : "LF", format(editor.displayName)));
+        metadata->setText(Leditor::tr("Encoding: %1 · EOL: %2 · Format: %3 · Zoom: %4%").arg("UTF-8",
+                  eol == S::SC_EOL_CRLF ? "CRLF" : eol == S::SC_EOL_CR ? "CR" : "LF", format(editor.displayName),
+                  locale.toString(editor.zoomPercent)));
         arrange();
     }
 };

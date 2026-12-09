@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.6.0-alpha — 2026-12-06
+
+- Explorador à esquerda com raízes de sessão, ícones por tipo, expansão por clique, seleção e abertura por duplo clique.
+- Novos comandos de pasta em Arquivo, botão e atalho Ctrl+D para alternar o painel, menus de contexto e atalhos específicos da árvore.
+- Criação, cópia, duplicação, movimentos por recortar/colar ou arrastar, renomeação e exclusão confirmada para a lixeira. As operações protegem destinos existentes e acompanham abas afetadas.
+- Arquivos incompatíveis abrem abas de aviso com título vermelho. A exclusão de um arquivo preserva o texto aberto como rascunho.
+- Numeração restabelecida na margem nativa esquerda do QScintilla, com destaque da linha atual e escala do zoom.
+- Ajuda de atalhos, traduções e documentação atualizadas.
+
+## 0.5.1-alpha — 2026-12-06
+
+- Corrigida a exibição da numeração de linhas na margem direita ao reativar a opção em Exibir.
+- O rodapé mostra o zoom da aba ativa após o formato do arquivo e acompanha os ajustes por menu, teclado e rolagem.
+
 ## 0.5.0-alpha — 2026-12-06
 
 - Salvamento automático por aba com atraso de 650 ms, substituição atômica e detecção de mudanças externas.

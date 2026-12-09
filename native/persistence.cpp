@@ -41,6 +41,7 @@ void Window::sessionOptions(QMenu *other) {
 
 void Window::autoSave(TextArea *area, bool final) {
     area->autoTimer.stop();
+    if (area->unsupported) return;
     if (!automatic->isChecked() || (area->path.isEmpty() && !session.owned())) return;
     if (trim->isChecked() && (area->isModified() || area->deferredTrim >= 0)) {
         area->deferredTrim = line_edits::trim(*area, !final && area == text && area->hasFocus());
@@ -70,7 +71,8 @@ bool Window::checkpoint() {
         tab[QStringLiteral("anchor")] = qint64(area->SendScintilla(QsciScintilla::SCI_GETANCHOR));
         tab[QStringLiteral("caret")] = qint64(area->SendScintilla(QsciScintilla::SCI_GETCURRENTPOS));
         tab[QStringLiteral("zoom")] = area->zoomPercent;
-        if (area->path.isEmpty() || area->isModified()) {
+        if (area->unsupported && area->path.isEmpty()) tab[QStringLiteral("unsupported")] = true;
+        if (!area->unsupported && (area->path.isEmpty() || area->isModified())) {
             tab[QStringLiteral("draft")] = editorBytes(*area).toByteArray();
             tab[QStringLiteral("base")] = area->diskHash;
         }
@@ -122,8 +124,14 @@ void Window::restoreLastSession() {
     for (qsizetype i = 0; i < files.size(); ++i) {
         const auto tab = files.at(i).toMap();
         const auto path = tab.value(QStringLiteral("path")).toString();
-        if (tab.contains(QStringLiteral("draft"))) {
-            const bool reopened = !path.isEmpty() && openPath(path);
+        if (path.isEmpty() && tab.value(QStringLiteral("unsupported")).toBool()) {
+            invoke(Action::New);
+            text->unsupportedPage(Leditor::tr("Unsupported File format"));
+            tabs->setTabTextColor(tabs->currentIndex(),QColor("#ff6868"));
+            nameDocument({},tab.value(QStringLiteral("alias")).toString());
+        } else if (tab.contains(QStringLiteral("draft"))) {
+            bool reopened = !path.isEmpty() && openPath(path);
+            if (reopened && text->unsupported) { removeDocument(); reopened = false; }
             if (!reopened) invoke(Action::New);
             const auto draft = tab.value(QStringLiteral("draft")).toByteArray();
             const bool bom = tab.value(QStringLiteral("bom")).toBool();

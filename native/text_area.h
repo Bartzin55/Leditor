@@ -14,7 +14,10 @@
 #include <QKeyEvent>
 #include <QFontDatabase>
 #include <QTimer>
-#include <QPainter>
+#include <Qsci/qscistyle.h>
+#include <QLabel>
+#include <QStyle>
+#include <QVBoxLayout>
 #include <algorithm>
 #include <climits>
 
@@ -28,12 +31,17 @@ public:
                 cmd->setAlternateKey(0);
             }
         }
-        setMargins(0);
-        gutter = new QWidget(this);
-        gutter->setObjectName("lineNumbers");
-        gutter->installEventFilter(this);
+        for (auto *cmd : standardCommands()->commands()) {
+            if (cmd->key() == (Qt::CTRL | Qt::Key_D).toCombined()) cmd->setKey(0);
+            if (cmd->alternateKey() == (Qt::CTRL | Qt::Key_D).toCombined()) cmd->setAlternateKey(0);
+        }
+        setMargins(1);
+        setMarginType(0, TextMarginRightJustified);
+        setMarginsBackgroundColor(QColor("#1a1a1a"));
+        setMarginsForegroundColor(QColor("#999999"));
         connect(this, &QsciScintilla::linesChanged, this, [this] { updateMargin(); });
-        connect(this, &QsciScintillaBase::SCN_PAINTED, gutter, qOverload<>(&QWidget::update));
+        // A resize or completed wrap layout can reveal rows without a cursor event.
+        connect(this, &QsciScintillaBase::SCN_PAINTED, this, [this] { updateNumbers(); });
         setWrapMode(WrapNone);
         setFont(QFontDatabase::systemFont(QFontDatabase::FixedFont));
         setPaper(QColor("#121212"));
@@ -44,6 +52,8 @@ public:
         SendScintilla(SCI_SETCARETLINEVISIBLEALWAYS, 1);
         const QFont marginFont = font();
         setMarginsFont(marginFont);
+        QsciStyle(ActiveNumberStyle, QString(), QColor("#ffda24"), QColor("#1a1a1a"),
+                  marginFont).apply(this);
         baseSize = SendScintilla(SCI_STYLEGETSIZEFRACTIONAL, 0);
         setMatchedBraceForegroundColor(QColor("#ffda24"));
         setMatchedBraceBackgroundColor(QColor("#292929"));
@@ -92,10 +102,11 @@ public:
     QByteArray diskHash;
     int zoomPercent = 100, baseSize = 1000;
     std::function<void(int)> zoomChanged;
+    std::function<void()> toggleExplorer;
     void setPercent(int value) {
         zoomPercent = std::clamp(value, 5, 800);
         const int scaled = std::max(1, qRound(baseSize * zoomPercent / 100.0));
-        for (int style : {0, int(STYLE_DEFAULT), int(STYLE_LINENUMBER),
+        for (int style : {0, int(STYLE_DEFAULT), int(STYLE_LINENUMBER), ActiveNumberStyle,
                           int(STYLE_BRACELIGHT), int(STYLE_BRACEBAD), int(STYLE_INDENTGUIDE)})
             SendScintilla(SCI_STYLESETSIZEFRACTIONAL, style, scaled);
         updateMargin();
@@ -112,6 +123,22 @@ public:
         if (!matching) SendScintilla(SCI_BRACEHIGHLIGHT, -1L, -1L);
         setWhitespaceVisibility(whitespace ? WsVisible : WsInvisible);
         SendScintilla(SCI_SETINDENTATIONGUIDES, guides ? SC_IV_LOOKBOTH : SC_IV_NONE);
+    }
+    QLabel *unsupported = nullptr;
+    void unsupportedPage(const QString &label) {
+        setReadOnly(true); setFocusPolicy(Qt::NoFocus);
+        auto *surface = new QWidget(viewport());
+        surface->setStyleSheet("background:#121212;color:#f2f2f2;font-weight:bold");
+        auto *cover = new QVBoxLayout(viewport());
+        cover->setContentsMargins(0,0,0,0); cover->addWidget(surface);
+        auto *layout = new QVBoxLayout(surface);
+        auto *icon = new QLabel;
+        icon->setAlignment(Qt::AlignCenter);
+        icon->setPixmap(style()->standardIcon(QStyle::SP_MessageBoxWarning).pixmap(48,48));
+        unsupported = new QLabel(label);
+        unsupported->setAlignment(Qt::AlignCenter);
+        layout->addStretch(); layout->addWidget(icon); layout->addWidget(unsupported); layout->addStretch();
+        setContextMenuPolicy(Qt::NoContextMenu);
     }
     QString path;
     QString displayName;
@@ -149,7 +176,8 @@ public:
         SendScintilla(SCI_GOTOPOS, 0);
         SendScintilla(SCI_SETXOFFSET, 0);
         SendScintilla(SCI_SETSAVEPOINT);
-        gutter->update();
+        firstNumber = -1;
+        updateNumbers();
         fullMeasure = true;
         measureTimer.start();
     }
@@ -173,6 +201,9 @@ protected:
     void keyPressEvent(QKeyEvent *event) override {
         const int key = event->key();
         const auto mods = event->modifiers();
+        if (key == Qt::Key_D && mods == Qt::ControlModifier && toggleExplorer) {
+            toggleExplorer(); event->accept(); return;
+        }
         if ((mods & Qt::ControlModifier) && !(mods & (Qt::AltModifier | Qt::MetaModifier)) &&
             (key == Qt::Key_Plus || key == Qt::Key_Minus || key == Qt::Key_Equal)) {
             setPercent(key == Qt::Key_Equal ? 100 : zoomPercent + (key == Qt::Key_Plus ? 5 : -5));
@@ -213,43 +244,28 @@ protected:
     }
 
 private:
-    QWidget *gutter = nullptr;
-    bool showNumbers = true;
     QElapsedTimer snap;
     double wheelRemainder = 0;
+    static constexpr int ActiveNumberStyle = 40;
+    int firstNumber = -1, lastNumber = -1, activeNumber = -1;
+    bool showNumbers = true;
 
-    void positionGutter() {
-        const QRect view = viewport()->geometry();
-        gutter->setGeometry(view.right() + 1, view.top(), viewportMargins().right(), view.height());
-    }
-
-    void resizeEvent(QResizeEvent *event) override {
-        QsciScintilla::resizeEvent(event);
-        if (gutter) positionGutter();
-    }
-
-    bool eventFilter(QObject *object, QEvent *event) override {
-        if (object != gutter || event->type() != QEvent::Paint)
-            return QsciScintilla::eventFilter(object, event);
-        QPainter painter(gutter);
-        painter.fillRect(gutter->rect(), QColor("#1a1a1a"));
-        QFont numberFont = font();
-        numberFont.setPointSizeF(SendScintilla(SCI_STYLEGETSIZEFRACTIONAL, STYLE_LINENUMBER) / 100.0);
-        painter.setFont(numberFont);
-        const long top = SendScintilla(SCI_GETFIRSTVISIBLELINE);
-        const int first = SendScintilla(SCI_DOCLINEFROMVISIBLE, top);
+    void updateNumbers() {
+        if (!showNumbers) return;
+        const long visible = SendScintilla(SCI_GETFIRSTVISIBLELINE);
+        const int first = SendScintilla(SCI_DOCLINEFROMVISIBLE, visible);
         const int last = std::min<long>(lines() - 1, SendScintilla(SCI_DOCLINEFROMVISIBLE,
-                                              top + SendScintilla(SCI_LINESONSCREEN) + 1));
+                visible + SendScintilla(SCI_LINESONSCREEN) + 1));
         const int active = SendScintilla(SCI_LINEFROMPOSITION, SendScintilla(SCI_GETCURRENTPOS));
-        const int height = SendScintilla(SCI_TEXTHEIGHT, 0);
-        for (int line = first; line >= 0 && line <= last; ++line) {
-            const long pos = SendScintilla(SCI_POSITIONFROMLINE, line);
-            const int y = SendScintilla(SCI_POINTYFROMPOSITION, 0UL, pos);
-            painter.setPen(line == active ? QColor("#ffda24") : QColor("#999999"));
-            painter.drawText(QRect(0, y, gutter->width() - 3, height),
-                             Qt::AlignRight | Qt::AlignVCenter, QString::number(line + 1));
+        if (first == firstNumber && last == lastNumber && active == activeNumber) return;
+        for (int line = first; line <= last; ++line) {
+            if (firstNumber >= 0 && line >= firstNumber && line <= lastNumber &&
+                line != active && line != activeNumber) continue;
+            setMarginText(line, QString::number(line + 1), line == active ? ActiveNumberStyle : STYLE_LINENUMBER);
         }
-        return true;
+        firstNumber = first;
+        lastNumber = last;
+        activeNumber = active;
     }
 
     void outdent() {
@@ -269,12 +285,10 @@ private:
     }
 
     void updateMargin() {
-        const auto digits = QString(QString::number(lines()).size(), '9').toLatin1();
-        const int width = showNumbers ? SendScintilla(SCI_TEXTWIDTH, STYLE_LINENUMBER, digits.constData()) + 6 : 0;
-        setViewportMargins(0, 0, width, 0);
-        positionGutter();
-        gutter->setVisible(showNumbers);
-        gutter->update();
+        if (showNumbers) setMarginWidth(0, QString(QString::number(lines()).size() + 1, '9'));
+        else setMarginWidth(0, 0);
+        firstNumber = -1;
+        updateNumbers();
     }
     QTimer measureTimer;
     int widestLine = 0, widest = 0;

@@ -5,6 +5,8 @@
 #include <QFileDialog>
 #include <QInputDialog>
 #include <QMessageBox>
+#include <QMimeDatabase>
+#include <QPainter>
 #include <QPushButton>
 #include <QScopedValueRollback>
 #include <QSplitter>
@@ -38,15 +40,66 @@ Window::Window(void *state, Dispatch dispatch, Language &language) : state(state
     connect(plus, &QToolButton::clicked, this, [this] { invoke(Action::New); });
     row->addWidget(plus);
     row->addStretch();
-    layout->addLayout(row);
     auto *split = new QSplitter;
+    panel = new QWidget;
+    panel->setObjectName("explorerPanel");
+    panel->setStyleSheet("#explorerPanel {background:#303030;} QLabel {color:#ededed;} QToolButton {color:#85c6ff;}");
+    auto *sidebar = new QVBoxLayout(panel);
+    sidebar->setContentsMargins(2,0,2,2); sidebar->setSpacing(1);
+    auto *toolbar = new QHBoxLayout;
+    explorerTitle = new QLabel;
+    toolbar->addWidget(explorerTitle);
+    auto button = [&](QStyle::StandardPixmap icon) {
+        auto *b = new QToolButton;
+        b->setIcon(style()->standardIcon(icon)); toolbar->addWidget(b); return b;
+    };
+    newFileButton = button(QStyle::SP_FileIcon);
+    auto fileIcon = newFileButton->icon().pixmap(20,20);
+    {
+        QPainter mark(&fileIcon);
+        mark.setPen(QPen(QColor("#72bafa"),3));
+        mark.drawLine(14,10,14,19); mark.drawLine(10,15,19,15);
+    }
+    newFileButton->setIcon(fileIcon);
+    newFolderButton = button(QStyle::SP_FileDialogNewFolder);
+    toolbar->addStretch();
+    collapse = button(QStyle::SP_ArrowLeft);
+    reveal = new QToolButton;
+    reveal->setIcon(style()->standardIcon(QStyle::SP_ArrowRight));
+    row->insertWidget(0,reveal);
+    sidebar->addLayout(toolbar);
     folders = new Folders;
+    sidebar->addWidget(folders);
+    connect(newFileButton,&QToolButton::clicked,this,[this]{ folders->createSelected(false); });
+    connect(newFolderButton,&QToolButton::clicked,this,[this]{ folders->createSelected(true); });
+    connect(collapse,&QToolButton::clicked,this,[this]{ setExplorer(false); });
+    connect(reveal,&QToolButton::clicked,this,[this]{ setExplorer(true); });
     folders->openFile = [this](const QString &path) { openPath(path); };
-    folders->changed = [this] { scheduleCheckpoint(); };
-    split->addWidget(folders);
-    split->addWidget(stack);
-    split->setStretchFactor(1, 1);
+    folders->changed = [this] {
+        bool open = folders->count() > 0;
+        newFileButton->setEnabled(open); newFolderButton->setEnabled(open);
+        if (closeRoot) closeRoot->setEnabled(open);
+        trackPaths(); scheduleCheckpoint();
+    };
+    folders->pathsChanged = [this](QString from,QString to){ reconcile(from,to); };
+    folders->pending = [this](QString path) {
+        for (int i=0; i<stack->count(); ++i) {
+            auto *a=static_cast<TextArea *>(stack->widget(i));
+            if (fileops::inside(a->path,path) && a->isModified()) return true;
+        }
+        return false;
+    };
+    auto *documents = new QWidget;
+    auto *docLayout = new QVBoxLayout(documents);
+    docLayout->setContentsMargins(0,0,0,0); docLayout->setSpacing(0);
+    docLayout->addLayout(row); docLayout->addWidget(stack);
+    split->addWidget(panel); split->addWidget(documents);
+    split->setChildrenCollapsible(false); split->setStretchFactor(1,1); split->setSizes({220,780});
     layout->addWidget(split);
+    explorerLabels();
+    pathTimer.setSingleShot(true);
+    connect(&pathTimer,&QTimer::timeout,this,[this]{ checkPaths(); });
+    connect(&watcher,&QFileSystemWatcher::directoryChanged,this,[this]{ pathTimer.start(80); });
     footer = new Footer;
     layout->addWidget(footer);
     setCentralWidget(central);
@@ -55,7 +108,7 @@ Window::Window(void *state, Dispatch dispatch, Language &language) : state(state
     tabs->setContextMenuPolicy(Qt::CustomContextMenu);
     connect(tabs, &QTabBar::customContextMenuRequested, this, [this](QPoint pos) { tabMenu(pos); });
     setStyleSheet(QStringLiteral(
-        "QTabBar::tab {background:#171717;color:#eee;border:1px solid #494949;padding:3px 6px;}"
+        "QTabBar {color:#eee;} QTabBar::tab {background:#171717;border:1px solid #494949;padding:3px 6px;}"
         "QTabBar::tab:selected {background:#393939;} QToolButton {background:#232323;color:white;border:0;}"
         "QToolButton:hover {background:#365b80;} QDialog,QTableWidget,QHeaderView::section {background:#232323;color:#eee;}"
         "QMenu QLabel {color:#eee;} QDialog QLabel {color:#eee;} QMainWindow#leditor,QMenuBar,QMenu {background:#232323;color:#f2f2f2;}"
@@ -75,10 +128,12 @@ Window::Window(void *state, Dispatch dispatch, Language &language) : state(state
     restoreLastSession();
     if (!tabs->count()) invoke(Action::New);
     starting = false;
+    setExplorer(prefs.value("view/explorer",folders->count()>0).toBool());
+    folders->changed();
 }
 
 bool Window::invoke(Action action) {
-    if (busy) return false;
+    if (busy || (text && text->unsupported && (action == Action::Save || action == Action::SaveAs || action == Action::Duplicate))) return false;
     QScopedValueRollback<bool> guard(busy, true);
     return dispatch(state, this, action);
 }
@@ -88,6 +143,8 @@ void Window::activate() {
     text = static_cast<TextArea *>(tabs->tabData(i).value<QWidget *>());
     if (text) stack->setCurrentWidget(text);
     for (auto *item : {saveFile, saveAs, closeFile}) item->setEnabled(text != nullptr);
+    editCommands->setEnabled(text && !text->unsupported);
+    if (text && text->unsupported) { saveFile->setEnabled(false); saveAs->setEnabled(false); }
     tabs->setVisible(text != nullptr);
     plus->setVisible(text != nullptr);
     updateHistory();
@@ -105,7 +162,8 @@ void Window::activate() {
 }
 
 void Window::updateFooter() {
-    if (text) footer->refresh(*text, saving);
+    footer->setVisible(text && !text->unsupported);
+    if (text && !text->unsupported) footer->refresh(*text, saving);
 }
 
 void Window::prepareManualSave() {
@@ -135,6 +193,7 @@ void Window::updateHistory() {
 void Window::addDocument(QString path, Bytes bytes, int eol) {
     auto *area = new TextArea;
     area->setObjectName("editor");
+    area->toggleExplorer = [this]{ setExplorer(panel->isHidden()); };
     area->configure(numbers->isChecked(), wrap->isChecked());
     area->configureIndent(spaces->isChecked(), width->value());
     area->visuals(matchBraces->isChecked(), showSpace->isChecked(), guides->isChecked());
@@ -145,6 +204,7 @@ void Window::addDocument(QString path, Bytes bytes, int eol) {
         if (area != text) return;
         QSignalBlocker block(zoomBox);
         zoomBox->setValue(pct);
+        updateFooter();
         if (!starting) prefs.setValue("view/zoomPercent", pct);
     };
     area->autoTimer.setSingleShot(true);
@@ -200,6 +260,7 @@ void Window::nameDocument(const QString &path, const QString &alias) {
     tabs->setTabText(i, QString(text->displayName).replace("&", "&&"));
     tabs->setTabToolTip(i, QDir::toNativeSeparators(path));
     activate();
+    trackPaths();
 }
 
 void Window::removeDocument() {
@@ -209,6 +270,7 @@ void Window::removeDocument() {
     stack->removeWidget(old);
     tabs->removeTab(i);
     old->deleteLater();
+    trackPaths();
     activate();
 }
 
@@ -229,6 +291,7 @@ void Window::onTab(TextArea *target, Action action) {
 
 void Window::closeEvent(QCloseEvent *event) {
     if (busy) { event->ignore(); return; }
+    checkPaths();
     if (restore->isChecked() && session.owned()) {
         checkpointTimer.stop();
         for (int i = 0; i < stack->count(); ++i) autoSave(static_cast<TextArea *>(stack->widget(i)), true);
@@ -255,7 +318,39 @@ int ui_run(void *state, Dispatch dispatch, Bytes english, Bytes portuguese, Byte
     return app.exec();
 }
 
+int ui_count(Window *w) { return w->tabs->count(); }
+Bytes ui_path(Window *w) {
+    w->selectedPath = w->text->path.toUtf8();
+    return {reinterpret_cast<const std::uint8_t *>(w->selectedPath.constData()),std::size_t(w->selectedPath.size())};
+}
+bool ui_binary(Bytes path) {
+    const QFileInfo info(string(path));
+    if (!info.isFile()) return false;
+    QFile input(info.absoluteFilePath());
+    if (!input.open(QIODevice::ReadOnly)) return false;
+    const auto sample = input.read(16384);
+    QMimeDatabase db;
+    auto type = db.mimeTypeForData(sample);
+    if (type.inherits("text/plain") || type.name().contains("xml") || type.name().contains("svg")) return false;
+    if (type.name() == "application/octet-stream" && sample.contains(char(0))) {
+        type = db.mimeTypeForFile(info, QMimeDatabase::MatchExtension);
+        if (type.isDefault() && sample.count(char(0)) * 8 >= sample.size()) return true;
+    }
+    const auto mime = type.name();
+    return mime.startsWith("audio/") || mime.startsWith("video/") ||
+           (mime.startsWith("image/") && !mime.contains("svg") && !type.inherits("text/plain")) ||
+           type.inherits("application/zip") || mime == "application/pdf" || mime == "application/x-tar" ||
+           mime == "application/gzip" || mime == "application/x-7z-compressed" || mime == "application/vnd.rar" ||
+           mime == "application/x-executable" || mime == "application/x-sharedlib";
+}
+void ui_unsupported(Window *w, Bytes path) {
+    w->addDocument(string(path),{},0);
+    w->text->unsupportedPage(Leditor::tr("Unsupported File format"));
+    w->tabs->setTabTextColor(w->tabs->currentIndex(),QColor("#ff6868"));
+    w->activate();
+}
 bool ui_needs_prompt(Window *w) {
+    if (w->text->unsupported) return false;
     return w->text->isModified() || (w->text->path.isEmpty() &&
             (!w->text->defaultTitle || w->text->length() != 0));
 }
@@ -310,6 +405,7 @@ Bytes ui_choose(Window *w, bool save, Bytes current) {
 }
 
 bool ui_write(Window *w, Bytes path) {
+    if (w->text->unsupported) return false;
     const int other = ui_find(w, path);
     if (other >= 0 && other != ui_active(w)) {
         QMessageBox::warning(w, "Leditor", Leditor::tr("This file is already open in another tab."));
@@ -380,19 +476,13 @@ Bytes ui_rename(Window *w) {
     const QString name = QInputDialog::getText(w, Leditor::tr("Rename"), Leditor::tr("New name"),
                                                QLineEdit::Normal, area->displayName, &ok);
     if (!ok) return {};
-    if (name.trimmed().isEmpty() || name == "." || name == ".." ||
-        QFileInfo(name).fileName() != name || QDir::isAbsolutePath(name)
-#ifdef Q_OS_WIN
-        || name.contains(':') || name.contains('\\')
-#endif
-    ) {
+    if (!fileops::validName(name)) {
         QMessageBox::warning(w, "Leditor", Leditor::tr("Enter a file name without a folder."));
         return {};
     }
     QString result = name;
     if (!area->path.isEmpty()) {
-        QFile file(area->path);
-        result = QFileInfo(file).dir().absoluteFilePath(name);
+        result = QFileInfo(area->path).dir().absoluteFilePath(name);
         const QByteArray destination = result.toUtf8();
         const int other = ui_find(w, {reinterpret_cast<const std::uint8_t *>(destination.constData()),
                                       static_cast<std::size_t>(destination.size())});
@@ -401,11 +491,12 @@ Bytes ui_rename(Window *w) {
             return {};
         }
         // QFile::rename refuses to overwrite an existing destination.
-        if (name != area->displayName && !file.rename(result)) {
-            QMessageBox::warning(w, "Leditor", Leditor::tr("Could not rename the file.\n%1").arg(file.errorString()));
+        const auto problem = name == area->displayName ? QString() : fileops::transfer(area->path,result,true);
+        if (!problem.isEmpty()) {
+            QMessageBox::warning(w, "Leditor", Leditor::tr("Could not rename the file.\n%1").arg(problem));
             return {};
         }
-        w->nameDocument(result);
+        w->reconcile(area->path,result);
     } else {
         w->nameDocument({}, name);
     }
@@ -424,7 +515,7 @@ void ui_open_error(Window *w, OpenError kind, Bytes detail) {
     QString message;
     switch (kind) {
         case OpenError::Io: message = Leditor::tr("Could not open the file.\n%1").arg(string(detail)); break;
-        case OpenError::InvalidUtf8: message = Leditor::tr("This file is not valid UTF-8."); break;
+        case OpenError::InvalidUtf8: return; // Handled by ui_unsupported.
         case OpenError::NotRegular: message = Leditor::tr("Select a regular text file."); break;
         case OpenError::TooLarge: message = Leditor::tr("This file exceeds the editor's size limit."); break;
     }

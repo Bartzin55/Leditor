@@ -43,7 +43,13 @@ fn main() {
     }
     let mut archive = Command::new(ar);
     archive.arg("crs").arg(out.join("libleditor_ui.a"));
-    for source in ["window", "menus", "persistence"] {
+    for source in [
+        "window",
+        "menus",
+        "persistence",
+        "folders",
+        "explorer_window",
+    ] {
         let object = out.join(format!("{source}.o"));
         let mut compile = Command::new(&cxx);
         compile.args(["-std=c++17", "-O2", "-Wall", "-Wextra"]);

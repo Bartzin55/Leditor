@@ -18,6 +18,9 @@ Bytes ui_choose(Window *w, bool save, Bytes current);
 bool ui_write(Window *w, Bytes path, bool bom);
 void ui_saved(Window *w, Bytes path);
 void ui_show_document(Window *w, Bytes path, Bytes text, int eol);
-void ui_welcome(Window *w);
+void ui_close(Window *w);
+int ui_active(Window *w);
+void ui_select(Window *w, int index);
+int ui_find(Window *w, Bytes path);
 void ui_open_error(Window *w, OpenError kind, Bytes detail);
 }

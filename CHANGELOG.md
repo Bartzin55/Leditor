@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.0-alpha — 2026-12-04
+
+- Documentos em abas independentes, botão +, fechamento por hover e indicador amarelo de alterações.
+- Reabertura seleciona a aba existente. Salvar como protege arquivos abertos em outras abas.
+- Confirmação individual de salvamento para documentos novos e modificados. Cancelar a saída preserva as abas.
+- Menu Edit com Undo e Redo por documento.
+- Menu View com numeração de linhas lógicas e quebra visual responsiva do QScintilla.
+- Menu Other com tabela de atalhos e informações da versão. Catálogo inglês atualizado.
+
 ## 0.1.0-alpha — 2026-12-04
 
 Primeira versão do MVP com Qt 6 Widgets e QScintilla.

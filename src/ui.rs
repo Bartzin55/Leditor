@@ -58,7 +58,10 @@ extern "C" {
     fn ui_write(w: *mut c_void, path: Bytes, bom: bool) -> bool;
     fn ui_saved(w: *mut c_void, path: Bytes);
     fn ui_show_document(w: *mut c_void, path: Bytes, text: Bytes, eol: i32);
-    fn ui_welcome(w: *mut c_void);
+    fn ui_close(w: *mut c_void);
+    fn ui_active(w: *mut c_void) -> i32;
+    fn ui_select(w: *mut c_void, index: i32);
+    fn ui_find(w: *mut c_void, path: Bytes) -> i32;
     fn ui_open_error(w: *mut c_void, kind: ErrorKind, detail: Bytes);
 }
 
@@ -106,8 +109,17 @@ impl View {
             )
         }
     }
-    pub fn show_welcome(&mut self) {
-        unsafe { ui_welcome(self.0) }
+    pub fn active(&self) -> usize {
+        unsafe { ui_active(self.0) as usize }
+    }
+    pub fn select(&mut self, index: usize) {
+        unsafe { ui_select(self.0, index as i32) }
+    }
+    pub fn find(&self, path: &str) -> Option<usize> {
+        usize::try_from(unsafe { ui_find(self.0, path.into()) }).ok()
+    }
+    pub fn close_tab(&mut self) {
+        unsafe { ui_close(self.0) }
     }
     pub fn open_error(&mut self, error: &OpenError) {
         let (kind, detail) = match error {

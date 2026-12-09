@@ -1,6 +1,6 @@
-# Leditor 0.1.0-alpha
+# Leditor 0.2.0-alpha
 
-Editor de texto UTF-8 para Linux e Windows. O MVP trabalha com um documento por janela, usa Qt 6 Widgets e QScintilla 2 e funciona offline. A interface está em inglês.
+Editor de texto UTF-8 para Linux e Windows. O editor usa Qt 6 Widgets e QScintilla 2 e funciona offline. Cada aba mantém seu documento, cursor e histórico de edição. A interface está em inglês.
 
 ## Compilar e executar
 
@@ -43,19 +43,23 @@ O build usa `qmake6 -query` para localizar os cabeçalhos e as bibliotecas. Em u
 
 ## Usar o editor
 
-A tela inicial exibe **Open or create a file**. O menu **File** reúne as cinco ações do MVP.
+A tela inicial exibe **Open or create a file**. O menu **File** reúne as cinco ações de arquivo.
 
 | Ação | Comportamento |
 | --- | --- |
 | New file | Abre um documento vazio chamado Untitled. Ele permanece em memória até o primeiro salvamento. |
-| Open file… | Abre o seletor de arquivos do Qt com integração nativa quando disponível. Verifica o UTF-8 antes de substituir o conteúdo do editor. |
-| Close file | Fecha o documento e retorna à tela inicial. |
+| Open file… | Abre o seletor de arquivos do Qt com integração nativa quando disponível. Valida o UTF-8 e abre uma aba. Reabrir o mesmo arquivo seleciona a aba existente. |
+| Close file | Fecha a aba ativa. Ao fechar a última, volta à tela inicial. |
 | Save | Grava no caminho atual. No primeiro salvamento, abre Save as. |
 | Save as… | Permite escolher nome e pasta. Após a gravação, o documento passa a usar esse caminho. |
 
-Ao fechar, substituir um documento alterado ou sair do aplicativo, **Save** grava antes de continuar, **Don't save** descarta as alterações e **Cancel** mantém a edição. Cancelar o seletor de salvamento ou encontrar um erro de escrita também mantém o documento aberto.
+Ao fechar uma aba alterada, uma aba Untitled ainda sem caminho, ou sair do aplicativo, **Save** grava antes de continuar, **Don't save** descarta as alterações e **Cancel** mantém a edição. Cancelar o seletor de salvamento ou encontrar um erro de escrita também mantém o documento aberto.
 
-A seleção, a área de transferência, a edição e o histórico de desfazer/refazer são do QScintilla. O editor mantém as linhas sem quebra visual e mostra cada barra de rolagem quando o conteúdo excede o espaço disponível naquele eixo.
+A seleção, a área de transferência, a edição e o histórico de desfazer/refazer são do QScintilla. O botão **+** abre outra aba Untitled. O **×** aparece ao passar o mouse sobre a aba. Um ponto amarelo indica alterações desde o último salvamento. **Save as** avisa quando o destino pertence a outra aba aberta.
+
+**Edit** desfaz (Ctrl+Z) e refaz (Ctrl+Y) na aba ativa. **View** controla a numeração de linhas (inicialmente ligada) e o word wrap (inicialmente desligado) em todas as abas, inclusive as novas. A quebra visual acompanha a largura da janela. Somente as quebras presentes no documento afetam a numeração e o arquivo salvo.
+
+Em **Other**, **Keyboard shortcuts** lista as teclas atribuídas pelos menus e pelo QScintilla. **About** informa a versão e a data de lançamento. O campo GitHub está reservado.
 
 ## Arquivos e gravação
 
@@ -68,11 +72,12 @@ A seleção, a área de transferência, a edição e o histórico de desfazer/re
 
 | Local | Responsabilidade |
 | --- | --- |
-| `src/main.rs` | Ciclo do documento e decisões de abrir, salvar, substituir, fechar ou cancelar. |
+| `src/main.rs` | Documentos abertos e decisões de abrir, salvar, fechar ou cancelar. |
 | `src/document.rs` | Leitura e validação dos bytes, BOM, convenção de fim de linha e testes. |
 | `src/ui.rs` | Interface Rust para chamadas nativas síncronas. |
 | `native/bridge.h` | Contrato C entre o Rust e o adaptador C++. |
 | `native/window.cpp` | Widgets do Qt, diálogos, sinais e gravação com QSaveFile. |
+| `native/tab_bar.h` | Abas, indicador de alteração e botão de fechamento. |
 | `native/text_area.h` | Configuração do QScintilla e cálculo da extensão de rolagem com as medidas do motor. |
 | `locales/translations/` | Catálogo Qt Linguist em inglês, em formatos TS e QM. |
 | `build.rs` | Compilação e vinculação da ponte nativa pelo Cargo. |
@@ -97,7 +102,7 @@ cargo fmt --check
 cargo clippy --all-targets -- -D warnings
 ```
 
-Os testes Rust cobrem UTF-8 inválido, preservação de bytes/BOM e seleção da quebra de linha. Na validação desta versão, a interface Linux também foi exercitada com edição, desfazer/refazer, diálogos, falha de gravação e mudança de tamanho do conteúdo. O alvo Windows x64 passou por compilação cruzada. A interface ainda precisa de validação em uma instalação real do Windows.
+Os testes Rust cobrem UTF-8 inválido, preservação de bytes/BOM e seleção da quebra de linha.
 
 ## Licença
 

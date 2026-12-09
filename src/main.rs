@@ -8,12 +8,12 @@ use ui::{Action, Choice, View};
 
 #[derive(Default)]
 struct Editor {
-    document: Option<Document>,
+    documents: Vec<Document>,
 }
 
 impl Editor {
     fn save(&mut self, view: &mut View, save_as: bool) -> bool {
-        let Some(doc) = &mut self.document else {
+        let Some(doc) = self.documents.get_mut(view.active()) else {
             return false;
         };
         let path = match doc.path.as_deref() {
@@ -32,7 +32,11 @@ impl Editor {
     }
 
     fn may_leave(&mut self, view: &mut View) -> bool {
-        if self.document.is_none() || !view.modified() {
+        if self
+            .documents
+            .get(view.active())
+            .map_or(true, |d| d.path.is_some() && !view.modified())
+        {
             return true;
         }
         match view.confirm() {
@@ -44,31 +48,43 @@ impl Editor {
 
     fn handle(&mut self, view: &mut View, action: Action) -> bool {
         match action {
-            Action::New if self.may_leave(view) => {
+            Action::New => {
                 view.show_document(None, &[]);
-                self.document = Some(Document::default());
+                self.documents.push(Document::default());
             }
             Action::Open => {
                 let Some(path) = view.choose_open() else {
                     return false;
                 };
-                if !self.may_leave(view) {
-                    return false;
+                if let Some(index) = view.find(&path) {
+                    view.select(index);
+                    return true;
                 }
-                // Read after any requested save, including when reopening the same path.
                 match Loaded::open(path) {
                     Ok(file) => {
                         view.show_document(file.meta.path.as_deref(), file.text());
-                        self.document = Some(file.meta);
+                        self.documents.push(file.meta);
                     }
                     Err(error) => view.open_error(&error),
                 }
             }
             Action::Close if self.may_leave(view) => {
-                view.show_welcome();
-                self.document = None;
+                let index = view.active();
+                if index >= self.documents.len() {
+                    return false;
+                }
+                self.documents.remove(index);
+                view.close_tab();
             }
-            Action::Quit => return self.may_leave(view),
+            Action::Quit => {
+                // Preflight every tab before removing any. Cancel keeps all buffers.
+                for index in 0..self.documents.len() {
+                    view.select(index);
+                    if !self.may_leave(view) {
+                        return false;
+                    }
+                }
+            }
             Action::Save | Action::SaveAs => return self.save(view, action == Action::SaveAs),
             _ => return false,
         }

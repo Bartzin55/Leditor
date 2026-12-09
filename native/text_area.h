@@ -12,7 +12,12 @@ class TextArea : public QsciScintilla {
 public:
     TextArea() {
         setUtf8(true);
-        setMargins(0);
+        setMargins(1);
+        setMarginType(0, NumberMargin);
+        setMarginLineNumbers(0, true);
+        setMarginsBackgroundColor(QColor("#1a1a1a"));
+        setMarginsForegroundColor(QColor("#999999"));
+        connect(this, &QsciScintilla::linesChanged, this, [this] { updateMargin(); });
         setWrapMode(WrapNone);
         setFont(QFontDatabase::systemFont(QFontDatabase::FixedFont));
         setPaper(QColor("#121212"));
@@ -47,6 +52,13 @@ public:
         connect(&measureTimer, &QTimer::timeout, this, [this] { measure(); });
     }
 
+    void configure(bool numbers, bool wrap) {
+        showNumbers = numbers;
+        updateMargin();
+        setWrapMode(wrap ? WrapWord : WrapNone);
+        if (!wrap) { fullMeasure = true; measureTimer.start(); }
+    }
+
     void loadText(Bytes text, int eol) {
         SendScintilla(SCI_SETUNDOCOLLECTION, 0);
         SendScintilla(SCI_CLEARALL);
@@ -72,6 +84,11 @@ protected:
     }
 
 private:
+    bool showNumbers = true;
+    void updateMargin() {
+        if (showNumbers) setMarginWidth(0, QString(QString::number(lines()).size() + 1, '9'));
+        else setMarginWidth(0, 0);
+    }
     QTimer measureTimer;
     int widestLine = 0, widest = 0;
     int dirtyFirst = INT_MAX, dirtyLast = 0;
@@ -84,6 +101,7 @@ private:
              - SendScintilla(SCI_POINTXFROMPOSITION, 0UL, start);
     }
     void measure() {
+        if (wrapMode() != WrapNone) return;
         const int last = lines() - 1;
         if (!fullMeasure && dirtyFirst <= widestLine && widestLine <= dirtyLast) {
             // A shorter former maximum can expose a different widest line.

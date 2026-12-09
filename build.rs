@@ -49,6 +49,8 @@ fn main() {
         "persistence",
         "folders",
         "explorer_window",
+        "themes",
+        "find_bar",
     ] {
         let object = out.join(format!("{source}.o"));
         let mut compile = Command::new(&cxx);

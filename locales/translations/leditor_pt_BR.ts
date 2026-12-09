@@ -453,5 +453,85 @@
         <source>Choose parent folder</source>
         <translation>Escolher pasta de destino</translation>
     </message>
+    <message>
+        <source>Find</source>
+        <translation>Localizar</translation>
+    </message>
+    <message>
+        <source>Replace</source>
+        <translation>Substituir</translation>
+    </message>
+    <message>
+        <source>Previous match</source>
+        <translation>Ocorrência anterior</translation>
+    </message>
+    <message>
+        <source>Next match</source>
+        <translation>Próxima ocorrência</translation>
+    </message>
+    <message>
+        <source>Replace all</source>
+        <translation>Substituir tudo</translation>
+    </message>
+    <message>
+        <source>Case sensitive</source>
+        <translation>Diferenciar maiúsculas e minúsculas</translation>
+    </message>
+    <message>
+        <source>The replacement exceeds the document size limit.</source>
+        <translation>A substituição excede o limite de tamanho do documento.</translation>
+    </message>
+    <message>
+        <source>One occurrence was replaced.</source>
+        <translation>Uma ocorrência foi substituída</translation>
+    </message>
+    <message>
+        <source>All %1 occurrences were replaced.</source>
+        <translation>Todas as %1 ocorrências foram substituídas</translation>
+    </message>
+    <message>
+        <source>Search for a term</source>
+        <translation>Digite um termo para localizar</translation>
+    </message>
+    <message>
+        <source>No results found</source>
+        <translation>Nenhum resultado encontrado</translation>
+    </message>
+    <message>
+        <source>%1 of %2 results</source>
+        <translation>%1 de %2 resultados</translation>
+    </message>
+    <message>
+        <source>Find and replace</source>
+        <translation>Localizar e substituir</translation>
+    </message>
+    <message>
+        <source>Search bar: switch fields</source>
+        <translation>Barra de pesquisa: alternar campos</translation>
+    </message>
+    <message>
+        <source>Find: next / previous match</source>
+        <translation>Localizar: ocorrência seguinte / anterior</translation>
+    </message>
+    <message>
+        <source>Replace: one / all occurrences</source>
+        <translation>Substituir: uma / todas as ocorrências</translation>
+    </message>
+    <message>
+        <source>Themes</source>
+        <translation>Temas</translation>
+    </message>
+    <message>
+        <source>System default</source>
+        <translation>Padrão do sistema</translation>
+    </message>
+    <message>
+        <source>Light theme</source>
+        <translation>Tema claro</translation>
+    </message>
+    <message>
+        <source>Dark theme</source>
+        <translation>Tema escuro</translation>
+    </message>
 </context>
 </TS>

@@ -127,7 +127,7 @@ void Window::restoreLastSession() {
         if (path.isEmpty() && tab.value(QStringLiteral("unsupported")).toBool()) {
             invoke(Action::New);
             text->unsupportedPage(Leditor::tr("Unsupported File format"));
-            tabs->setTabTextColor(tabs->currentIndex(),QColor("#ff6868"));
+            tabs->setTabTextColor(tabs->currentIndex(),warningColor());
             nameDocument({},tab.value(QStringLiteral("alias")).toString());
         } else if (tab.contains(QStringLiteral("draft"))) {
             bool reopened = !path.isEmpty() && openPath(path);

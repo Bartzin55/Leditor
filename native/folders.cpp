@@ -32,7 +32,6 @@ QString title(C command, bool folder = false) {
 
 Folders::Folders() {
     setDocumentMode(true); setTabsClosable(true); tabBar()->setAutoHide(true);
-    setStyleSheet("QTreeView {background:#303030;color:#ededed;border:0;} QTreeView::item:selected {background:#686868;color:white;}");
     connect(this, &QTabWidget::tabCloseRequested, this, [this](int i){ closeRoot(i); });
     connect(this, &QTabWidget::currentChanged, this, [this]{ if (changed) changed(); });
 }

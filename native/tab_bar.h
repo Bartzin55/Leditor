@@ -26,7 +26,6 @@ public:
         row->setSpacing(1);
         auto *dot = new QLabel(QStringLiteral("●"), box);
         dot->setObjectName("dirtyDot");
-        dot->setStyleSheet("color:#f1d85a;background:transparent;");
         dot->setFixedWidth(dot->sizeHint().width());
         dot->clear();
         auto *close = new QToolButton(box);

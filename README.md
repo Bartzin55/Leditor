@@ -1,4 +1,4 @@
-# Leditor 0.6.0-alpha
+# Leditor 0.7.0-alpha
 
 Editor de texto UTF-8 para Linux e Windows. O editor usa Qt 6 Widgets e QScintilla 2 e funciona offline. Cada aba mantém seu documento, cursor e histórico de edição. A interface está disponível em inglês, português brasileiro e espanhol. O editor abre com uma aba vazia pronta para digitar.
 
@@ -101,13 +101,34 @@ O comando atua sobre a seleção. Sem seleção, usa a palavra sob o cursor, inc
 | Status | Um aviso amarelo indica alterações pendentes. Durante a escrita aparece o símbolo de salvamento. O campo fica vazio quando o documento está em dia. |
 | Codificação, EOL, formato e zoom | O editor trabalha em UTF-8. EOL mostra a convenção para novas quebras (LF, CRLF ou CR para arquivos antigos). O formato é identificado pela extensão do nome, por exemplo Markdown (.md), C (.c) ou Rust (.rs). À direita do formato, o rodapé mostra o percentual de zoom da aba ativa. |
 
-Com uma seleção ativa, somente os três primeiros contadores ficam em azul-claro. A posição do cursor continua identificando a extremidade ativa da seleção.
+Com uma seleção ativa, somente os três primeiros contadores ficam em azul. A posição do cursor continua identificando a extremidade ativa da seleção.
 
 ### Idioma e preferências
 
 **Outros → Idioma** alterna imediatamente entre English, Português (Brasil) e Español. Os arquivos abertos mantêm conteúdo, seleção e histórico. Na primeira execução, o editor acompanha o idioma da interface do sistema quando há uma tradução correspondente e usa inglês nos demais casos.
 
 O Leditor salva as preferências por usuário usando o QSettings do Qt. Idioma, quebra automática, numeração de linhas, conversão de tabulações, largura da indentação, zoom usado para novas abas e geometria da janela são restaurados na próxima execução. No Linux, a configuração normalmente fica em `~/.config/Leditor/Leditor.conf` (ou sob `XDG_CONFIG_HOME`). No Windows, o Qt usa o registro do usuário em `HKEY_CURRENT_USER\Software\Leditor\Leditor`.
+
+### Temas
+
+Em **Outros → Temas**, escolha **Padrão do sistema**, **Tema claro** ou **Tema escuro**. O padrão inicial acompanha a aparência informada pelo sistema ao Qt. A escolha é salva e vale para todas as abas, o explorador, a barra de busca, o rodapé e os diálogos do aplicativo.
+
+### Localizar e substituir
+
+**Ctrl+F** ou **Editar → Localizar e substituir** abre a barra abaixo da área de edição e coloca o foco no campo **Localizar**. A busca é literal, percorre a aba ativa e ignora diferenças entre maiúsculas e minúsculas por padrão. A caixa à direita permite diferenciá-las e lembra a escolha na próxima abertura.
+
+As ocorrências ficam amarelas e a atual fica verde. A busca começa perto do cursor quando ele está na área visível, ou perto do trecho exibido quando você rolou o documento. As setas percorrem os resultados de forma circular. O contador mostra a posição atual e o total.
+
+| Foco | Tecla | Ação |
+| --- | --- | --- |
+| Localizar ou Substituir | ↑ / ↓ | Alternar entre os campos. |
+| Localizar | Enter / Shift+Enter | Ir à próxima ocorrência ou à anterior. |
+| Substituir | Enter / Shift+Enter | Substituir a atual ou todas as ocorrências da aba. |
+| Barra ou editor | Ctrl+F | Fechar ou abrir a barra. |
+
+O campo de substituição pode ficar vazio para remover as ocorrências. **Substituir tudo** atua sobre o conjunto encontrado antes da operação e pode ser desfeito com um único comando no editor. A barra informa quantas substituições fez. Nos ambientes que permitem reposicionar o ponteiro, abrir a barra também o leva ao campo Localizar.
+
+Em **Outros → Sobre**, o link do repositório abre no navegador padrão.
 
 ### Salvamento automático e sessão
 
@@ -214,6 +235,8 @@ c++ -std=c++17 -fPIC tests/editor_checks.cpp -o /tmp/leditor-editor-checks $(pkg
 QT_QPA_PLATFORM=offscreen /tmp/leditor-editor-checks
 c++ -std=c++17 -fPIC tests/explorer_files.cpp -o /tmp/leditor-explorer-checks $(pkg-config --cflags --libs Qt6Widgets)
 /tmp/leditor-explorer-checks
+c++ -std=c++17 -fPIC tests/find_replace.cpp native/find_bar.cpp -o /tmp/leditor-find-checks $(pkg-config --cflags --libs Qt6Widgets) -lqscintilla2_qt6
+QT_QPA_PLATFORM=offscreen /tmp/leditor-find-checks
 ```
 
 ## Licença

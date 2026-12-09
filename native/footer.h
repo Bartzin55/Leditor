@@ -76,7 +76,6 @@ public:
     Footer() {
         setObjectName("footer");
         setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
-        setStyleSheet("QLabel {color:#c9c9c9;} QLabel#saveStatus {padding:0 3px;}");
         totals = label("totals"); cursor = label("cursorStats");
         status = label("saveStatus"); metadata = label("fileInfo");
         left = new QWidget(this);
@@ -100,7 +99,7 @@ public:
         const QLocale locale;
         totals->setText(Leditor::tr("Ln: %1 · Col: %2 · Ch: %3")
             .arg(locale.toString(n.lines), locale.toString(qlonglong(n.columns)), locale.toString(qlonglong(n.characters))));
-        const QString style = selected ? QStringLiteral("color:#8ed6ff") : QString();
+        const QString style = selected ? QStringLiteral("color:%1").arg(editor.theme.accent) : QString();
         if (totals->styleSheet() != style) totals->setStyleSheet(style);
         cursor->setText(Leditor::tr("Cur. Ln: %1 · Cur. Col: %2")
             .arg(locale.toString(qlonglong(editor.SendScintilla(S::SCI_LINEFROMPOSITION, pos) + 1)),
@@ -108,7 +107,7 @@ public:
         const bool dirty = editor.isModified();
         status->setText(saving ? Leditor::tr("◌ Saving…") : dirty && !editor.autoError.isEmpty() ? Leditor::tr("⚠ Autosave failed") : dirty ? Leditor::tr("⚠ There are unsaved changes") : QString());
         status->setToolTip(dirty ? editor.autoError : QString());
-        const QString ink = dirty && !saving ? QStringLiteral("color:#ffe88b") : QString();
+        const QString ink = dirty && !saving ? QStringLiteral("color:%1").arg(editor.theme.gold) : QString();
         if (status->styleSheet() != ink) status->setStyleSheet(ink);
         const long eol = editor.SendScintilla(S::SCI_GETEOLMODE);
         metadata->setText(Leditor::tr("Encoding: %1 · EOL: %2 · Format: %3 · Zoom: %4%").arg("UTF-8",

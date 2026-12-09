@@ -22,6 +22,7 @@ void Window::changeLanguage(const QString &code) {
     }
     createMenus();
     explorerLabels();
+    findBar->translate();
     plus->setAccessibleName(Leditor::tr("New tab"));
     plus->setToolTip(plus->accessibleName());
     for (int i = 0; i < tabs->count(); ++i) {
@@ -83,6 +84,7 @@ void Window::createMenus() {
     viewingOptions(view);
     auto *other = menuBar()->addMenu(Leditor::tr("&Other"));
     sessionOptions(other);
+    themeOptions(other);
     auto *languages = other->addMenu(Leditor::tr("Language"));
     auto *group = new QActionGroup(languages);
     auto addLanguage = [&](const QString &name, const QString &code) {
@@ -104,6 +106,9 @@ void Window::createMenus() {
 void Window::createEditMenu() {
     auto *edit = menuBar()->addMenu(Leditor::tr("&Edit"));
     editCommands = edit->menuAction();
+    auto *search = edit->addAction(Leditor::tr("Find and replace"),this,[this]{ findBar->toggle(); });
+    search->setShortcut(QKeySequence::Find);
+    edit->addSeparator();
     undo = edit->addAction(Leditor::tr("Undo"));
     redo = edit->addAction(Leditor::tr("Redo"));
     undo->setShortcut(QKeySequence(QStringLiteral("Ctrl+Z")));
@@ -212,12 +217,17 @@ void Window::about() {
     auto *layout = new QVBoxLayout(&dialog);
     for (const auto &line : {QStringLiteral("Leditor"),
              Leditor::tr("Version: %1").arg(QApplication::applicationVersion()),
-             Leditor::tr("Release date: %1").arg(QLocale().toString(QDate(2026, 12, 6), QLocale::ShortFormat)),
+             Leditor::tr("Release date: %1").arg(QLocale().toString(QDate(2026, 12, 8), QLocale::ShortFormat)),
              Leditor::tr("GitHub:")}) {
         auto *label = new QLabel(line);
         label->setAlignment(Qt::AlignCenter);
         layout->addWidget(label);
     }
+    auto *link = new QLabel(QStringLiteral("<a href='https://github.com/Bartzin55/Leditor'>github.com/Bartzin55/Leditor</a>"));
+    link->setObjectName("repositoryLink"); link->setAlignment(Qt::AlignCenter);
+    link->setTextInteractionFlags(Qt::TextBrowserInteraction);
+    link->setOpenExternalLinks(true);
+    layout->addWidget(link);
     auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok);
     buttons->setCenterButtons(true);
     layout->addWidget(buttons);
@@ -267,6 +277,13 @@ void Window::shortcuts() {
         QString label = QString(key) == "Ctrl+C" ? Leditor::tr("Copy") : QString(key) == "Ctrl+X" ? Leditor::tr("Cut") :
             QString(key) == "Ctrl+V" ? Leditor::tr("Paste") : QString(key) == "Delete" ? Leditor::tr("Delete") : Leditor::tr("Rename…");
         table->setItem(row,1,new QTableWidgetItem(Leditor::tr("File Explorer") + " · " + label));
+    }
+    for (auto item : {qMakePair(QStringLiteral("↑ / ↓"),Leditor::tr("Search bar: switch fields")),
+                      qMakePair(QStringLiteral("Enter / Shift+Enter"),Leditor::tr("Find: next / previous match")),
+                      qMakePair(QStringLiteral("Enter / Shift+Enter"),Leditor::tr("Replace: one / all occurrences"))}) {
+        int row = table->rowCount(); table->insertRow(row);
+        table->setItem(row,0,new QTableWidgetItem(item.first));
+        table->setItem(row,1,new QTableWidgetItem(item.second));
     }
     table->resizeColumnsToContents();
     table->horizontalHeader()->setStretchLastSection(true);

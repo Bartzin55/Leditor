@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.7.0-alpha — 2026-12-08
+
+- Temas claro, escuro e padrão do sistema em Outros, com preferência persistente e atualização das abas abertas.
+- Barra Localizar e substituir com Ctrl+F, busca literal na aba ativa, realce amarelo, ocorrência atual verde, contador e diferenciação opcional de maiúsculas e minúsculas.
+- Navegação a partir do trecho visível e substituição individual ou em lote com suporte a desfazer. Enter, Shift+Enter e as setas têm ações próprias nos campos da barra.
+- Link clicável do repositório no diálogo Sobre, ajuda de atalhos e catálogos em inglês, português brasileiro e espanhol atualizados.
+
 ## 0.6.0-alpha — 2026-12-06
 
 - Explorador à esquerda com raízes de sessão, ícones por tipo, expansão por clique, seleção e abertura por duplo clique.

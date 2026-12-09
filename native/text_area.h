@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 #include "bridge.h"
+#include "theme.h"
 #include "document_stats.h"
 #include "text_commands.h"
 #include "line_edits.h"
@@ -37,34 +38,22 @@ public:
         }
         setMargins(1);
         setMarginType(0, TextMarginRightJustified);
-        setMarginsBackgroundColor(QColor("#1a1a1a"));
-        setMarginsForegroundColor(QColor("#999999"));
         connect(this, &QsciScintilla::linesChanged, this, [this] { updateMargin(); });
         // A resize or completed wrap layout can reveal rows without a cursor event.
         connect(this, &QsciScintillaBase::SCN_PAINTED, this, [this] { updateNumbers(); });
         setWrapMode(WrapNone);
         setFont(QFontDatabase::systemFont(QFontDatabase::FixedFont));
-        setPaper(QColor("#121212"));
-        setColor(QColor("#f2f2f2"));
-        setCaretForegroundColor(Qt::white);
         setCaretLineVisible(true);
-        setCaretLineBackgroundColor(QColor("#292929"));
         SendScintilla(SCI_SETCARETLINEVISIBLEALWAYS, 1);
         const QFont marginFont = font();
         setMarginsFont(marginFont);
         QsciStyle(ActiveNumberStyle, QString(), QColor("#ffda24"), QColor("#1a1a1a"),
                   marginFont).apply(this);
+        colors(theme);
         baseSize = SendScintilla(SCI_STYLEGETSIZEFRACTIONAL, 0);
-        setMatchedBraceForegroundColor(QColor("#ffda24"));
-        setMatchedBraceBackgroundColor(QColor("#292929"));
         SendScintilla(SCI_STYLESETBOLD, STYLE_BRACELIGHT, 1L);
         SendScintilla(SCI_STYLESETUNDERLINE, STYLE_BRACELIGHT, 1L);
-        setWhitespaceForegroundColor(QColor("#464646"));
-        setIndentationGuidesForegroundColor(QColor("#454545"));
-        setIndentationGuidesBackgroundColor(QColor("#121212"));
         SendScintilla(SCI_SETWHITESPACESIZE, 2);
-        setSelectionBackgroundColor(QColor("#205993"));
-        setSelectionForegroundColor(Qt::white);
         SendScintilla(SCI_SETMARGINLEFT, 0UL, 6L);
         SendScintilla(SCI_SETENDATLASTLINE, 1);
         SendScintilla(SCI_SETSCROLLWIDTH, 1);
@@ -102,7 +91,20 @@ public:
     QByteArray diskHash;
     int zoomPercent = 100, baseSize = 1000;
     std::function<void(int)> zoomChanged;
-    std::function<void()> toggleExplorer;
+    std::function<void()> toggleExplorer, toggleFind;
+    Theme theme = Theme::forDark(true);
+    void colors(const Theme &t) {
+        theme = t;
+        setPaper(QColor(t.paper)); setColor(QColor(t.ink));
+        setMarginsBackgroundColor(QColor(t.margin)); setMarginsForegroundColor(QColor(t.muted));
+        setCaretForegroundColor(QColor(t.ink)); setCaretLineBackgroundColor(QColor(t.line));
+        setMatchedBraceForegroundColor(QColor(t.gold)); setMatchedBraceBackgroundColor(QColor(t.line));
+        SendScintilla(SCI_STYLESETFORE,ActiveNumberStyle,QColor(t.gold));
+        SendScintilla(SCI_STYLESETBACK,ActiveNumberStyle,QColor(t.margin));
+        setWhitespaceForegroundColor(QColor(t.spaces)); setIndentationGuidesForegroundColor(QColor(t.guide));
+        setIndentationGuidesBackgroundColor(QColor(t.paper));
+        setSelectionBackgroundColor(QColor(t.selection)); setSelectionForegroundColor(Qt::white);
+    }
     void setPercent(int value) {
         zoomPercent = std::clamp(value, 5, 800);
         const int scaled = std::max(1, qRound(baseSize * zoomPercent / 100.0));
@@ -128,7 +130,8 @@ public:
     void unsupportedPage(const QString &label) {
         setReadOnly(true); setFocusPolicy(Qt::NoFocus);
         auto *surface = new QWidget(viewport());
-        surface->setStyleSheet("background:#121212;color:#f2f2f2;font-weight:bold");
+        surface->setObjectName("unsupportedSurface");
+        surface->setAttribute(Qt::WA_StyledBackground);
         auto *cover = new QVBoxLayout(viewport());
         cover->setContentsMargins(0,0,0,0); cover->addWidget(surface);
         auto *layout = new QVBoxLayout(surface);
@@ -201,6 +204,7 @@ protected:
     void keyPressEvent(QKeyEvent *event) override {
         const int key = event->key();
         const auto mods = event->modifiers();
+        if (event->matches(QKeySequence::Find) && toggleFind) { toggleFind(); event->accept(); return; }
         if (key == Qt::Key_D && mods == Qt::ControlModifier && toggleExplorer) {
             toggleExplorer(); event->accept(); return;
         }

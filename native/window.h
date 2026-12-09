@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 #include "footer.h"
+#include "find_bar.h"
 #include "tab_bar.h"
 #include "folders.h"
 #include "session.h"
@@ -53,10 +54,12 @@ struct Window : QMainWindow {
     void onTab(TextArea *target, Action action);
     void shortcuts();
     void about();
+    QColor warningColor() const { return QColor(Theme::forDark(darkTheme).error); }
     DocumentBar *tabs;
     TextArea *text = nullptr;
     QByteArray selectedPath;
 protected:
+    bool eventFilter(QObject *, QEvent *) override;
     void closeEvent(QCloseEvent *event) override;
 private:
     void *state;
@@ -66,6 +69,11 @@ private:
     Language &language;
     QSettings prefs;
     Footer *footer;
+    FindBar *findBar;
+    bool themeApplied = false, darkTheme = true;
+    void startTheme();
+    void applyTheme();
+    void themeOptions(QMenu *other);
     bool saving = false;
     QToolButton *plus;
     QAction *undo, *redo, *cut, *copy, *paste, *wrap, *numbers, *spaces;

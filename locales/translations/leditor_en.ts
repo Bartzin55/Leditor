@@ -453,5 +453,85 @@
         <source>Choose parent folder</source>
         <translation>Choose parent folder</translation>
     </message>
+    <message>
+        <source>Find</source>
+        <translation>Find</translation>
+    </message>
+    <message>
+        <source>Replace</source>
+        <translation>Replace</translation>
+    </message>
+    <message>
+        <source>Previous match</source>
+        <translation>Previous match</translation>
+    </message>
+    <message>
+        <source>Next match</source>
+        <translation>Next match</translation>
+    </message>
+    <message>
+        <source>Replace all</source>
+        <translation>Replace all</translation>
+    </message>
+    <message>
+        <source>Case sensitive</source>
+        <translation>Case sensitive</translation>
+    </message>
+    <message>
+        <source>The replacement exceeds the document size limit.</source>
+        <translation>The replacement exceeds the document size limit.</translation>
+    </message>
+    <message>
+        <source>One occurrence was replaced.</source>
+        <translation>One occurrence was replaced.</translation>
+    </message>
+    <message>
+        <source>All %1 occurrences were replaced.</source>
+        <translation>All %1 occurrences were replaced.</translation>
+    </message>
+    <message>
+        <source>Search for a term</source>
+        <translation>Search for a term</translation>
+    </message>
+    <message>
+        <source>No results found</source>
+        <translation>No results found</translation>
+    </message>
+    <message>
+        <source>%1 of %2 results</source>
+        <translation>%1 of %2 results</translation>
+    </message>
+    <message>
+        <source>Find and replace</source>
+        <translation>Find and replace</translation>
+    </message>
+    <message>
+        <source>Search bar: switch fields</source>
+        <translation>Search bar: switch fields</translation>
+    </message>
+    <message>
+        <source>Find: next / previous match</source>
+        <translation>Find: next / previous match</translation>
+    </message>
+    <message>
+        <source>Replace: one / all occurrences</source>
+        <translation>Replace: one / all occurrences</translation>
+    </message>
+    <message>
+        <source>Themes</source>
+        <translation>Themes</translation>
+    </message>
+    <message>
+        <source>System default</source>
+        <translation>System default</translation>
+    </message>
+    <message>
+        <source>Light theme</source>
+        <translation>Light theme</translation>
+    </message>
+    <message>
+        <source>Dark theme</source>
+        <translation>Dark theme</translation>
+    </message>
 </context>
 </TS>

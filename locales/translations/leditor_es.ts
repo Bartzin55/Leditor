@@ -453,5 +453,85 @@
         <source>Choose parent folder</source>
         <translation>Elegir carpeta de destino</translation>
     </message>
+    <message>
+        <source>Find</source>
+        <translation>Buscar</translation>
+    </message>
+    <message>
+        <source>Replace</source>
+        <translation>Reemplazar</translation>
+    </message>
+    <message>
+        <source>Previous match</source>
+        <translation>Coincidencia anterior</translation>
+    </message>
+    <message>
+        <source>Next match</source>
+        <translation>Coincidencia siguiente</translation>
+    </message>
+    <message>
+        <source>Replace all</source>
+        <translation>Reemplazar todo</translation>
+    </message>
+    <message>
+        <source>Case sensitive</source>
+        <translation>Distinguir mayúsculas y minúsculas</translation>
+    </message>
+    <message>
+        <source>The replacement exceeds the document size limit.</source>
+        <translation>El reemplazo supera el límite de tamaño del documento.</translation>
+    </message>
+    <message>
+        <source>One occurrence was replaced.</source>
+        <translation>Se reemplazó una coincidencia</translation>
+    </message>
+    <message>
+        <source>All %1 occurrences were replaced.</source>
+        <translation>Se reemplazaron las %1 coincidencias</translation>
+    </message>
+    <message>
+        <source>Search for a term</source>
+        <translation>Escriba un término para buscar</translation>
+    </message>
+    <message>
+        <source>No results found</source>
+        <translation>No se encontraron resultados</translation>
+    </message>
+    <message>
+        <source>%1 of %2 results</source>
+        <translation>%1 de %2 resultados</translation>
+    </message>
+    <message>
+        <source>Find and replace</source>
+        <translation>Buscar y reemplazar</translation>
+    </message>
+    <message>
+        <source>Search bar: switch fields</source>
+        <translation>Barra de búsqueda: alternar campos</translation>
+    </message>
+    <message>
+        <source>Find: next / previous match</source>
+        <translation>Buscar: coincidencia siguiente / anterior</translation>
+    </message>
+    <message>
+        <source>Replace: one / all occurrences</source>
+        <translation>Reemplazar: una / todas las coincidencias</translation>
+    </message>
+    <message>
+        <source>Themes</source>
+        <translation>Temas</translation>
+    </message>
+    <message>
+        <source>System default</source>
+        <translation>Predeterminado del sistema</translation>
+    </message>
+    <message>
+        <source>Light theme</source>
+        <translation>Tema claro</translation>
+    </message>
+    <message>
+        <source>Dark theme</source>
+        <translation>Tema oscuro</translation>
+    </message>
 </context>
 </TS>

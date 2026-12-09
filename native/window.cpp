@@ -43,7 +43,6 @@ Window::Window(void *state, Dispatch dispatch, Language &language) : state(state
     auto *split = new QSplitter;
     panel = new QWidget;
     panel->setObjectName("explorerPanel");
-    panel->setStyleSheet("#explorerPanel {background:#303030;} QLabel {color:#ededed;} QToolButton {color:#85c6ff;}");
     auto *sidebar = new QVBoxLayout(panel);
     sidebar->setContentsMargins(2,0,2,2); sidebar->setSpacing(1);
     auto *toolbar = new QHBoxLayout;
@@ -93,6 +92,7 @@ Window::Window(void *state, Dispatch dispatch, Language &language) : state(state
     auto *docLayout = new QVBoxLayout(documents);
     docLayout->setContentsMargins(0,0,0,0); docLayout->setSpacing(0);
     docLayout->addLayout(row); docLayout->addWidget(stack);
+    findBar = new FindBar; docLayout->addWidget(findBar);
     split->addWidget(panel); split->addWidget(documents);
     split->setChildrenCollapsible(false); split->setStretchFactor(1,1); split->setSizes({220,780});
     layout->addWidget(split);
@@ -107,16 +107,7 @@ Window::Window(void *state, Dispatch dispatch, Language &language) : state(state
     connect(tabs, &QTabBar::currentChanged, this, [this] { activate(); });
     tabs->setContextMenuPolicy(Qt::CustomContextMenu);
     connect(tabs, &QTabBar::customContextMenuRequested, this, [this](QPoint pos) { tabMenu(pos); });
-    setStyleSheet(QStringLiteral(
-        "QTabBar {color:#eee;} QTabBar::tab {background:#171717;border:1px solid #494949;padding:3px 6px;}"
-        "QTabBar::tab:selected {background:#393939;} QToolButton {background:#232323;color:white;border:0;}"
-        "QToolButton:hover {background:#365b80;} QDialog,QTableWidget,QHeaderView::section {background:#232323;color:#eee;}"
-        "QMenu QLabel {color:#eee;} QDialog QLabel {color:#eee;} QMainWindow#leditor,QMenuBar,QMenu {background:#232323;color:#f2f2f2;}"
-        "QMenuBar {border-bottom:1px solid #454545;} QMenuBar::item {padding:3px 12px;}"
-        "QMenu {border:1px solid #505050;padding:3px;} QMenu::item {padding:5px 26px 5px 12px;}"
-        "QMenu::item:disabled {color:#888;} QMenu::separator {height:1px;background:#454545;}"
-        "QMenuBar::item:selected,QMenu::item:selected:enabled {background:#225e99;}"
-        "QsciScintilla#editor {border:1px solid #484848;background:#121212;}"));
+    startTheme();
     restoreGeometry(prefs.value("window/geometry").toByteArray());
     checkpointTimer.setSingleShot(true);
     checkpointTimer.setInterval(950);
@@ -142,6 +133,7 @@ void Window::activate() {
     const int i = tabs->currentIndex();
     text = static_cast<TextArea *>(tabs->tabData(i).value<QWidget *>());
     if (text) stack->setCurrentWidget(text);
+    findBar->attach(text);
     for (auto *item : {saveFile, saveAs, closeFile}) item->setEnabled(text != nullptr);
     editCommands->setEnabled(text && !text->unsupported);
     if (text && text->unsupported) { saveFile->setEnabled(false); saveAs->setEnabled(false); }
@@ -153,7 +145,7 @@ void Window::activate() {
             text->path.isEmpty() ? text->displayName : QDir::toNativeSeparators(text->path)) : QStringLiteral("Leditor"));
     setWindowModified(text && text->isModified());
     if (text) {
-        text->setFocus();
+        if (!findBar->isAncestorOf(QApplication::focusWidget())) text->setFocus();
         QSignalBlocker block(zoomBox);
         zoomBox->setValue(text->zoomPercent);
         updateFooter();
@@ -193,6 +185,8 @@ void Window::updateHistory() {
 void Window::addDocument(QString path, Bytes bytes, int eol) {
     auto *area = new TextArea;
     area->setObjectName("editor");
+    area->colors(Theme::forDark(darkTheme));
+    area->toggleFind = [this]{ findBar->toggle(); };
     area->toggleExplorer = [this]{ setExplorer(panel->isHidden()); };
     area->configure(numbers->isChecked(), wrap->isChecked());
     area->configureIndent(spaces->isChecked(), width->value());
@@ -346,7 +340,7 @@ bool ui_binary(Bytes path) {
 void ui_unsupported(Window *w, Bytes path) {
     w->addDocument(string(path),{},0);
     w->text->unsupportedPage(Leditor::tr("Unsupported File format"));
-    w->tabs->setTabTextColor(w->tabs->currentIndex(),QColor("#ff6868"));
+    w->tabs->setTabTextColor(w->tabs->currentIndex(),w->warningColor());
     w->activate();
 }
 bool ui_needs_prompt(Window *w) {
@@ -382,12 +376,6 @@ Choice ui_confirm(Window *w) {
     auto *save = add(Leditor::tr("Save"), "save", Choice::Save);
     save->setDefault(true);
     save->setFocus();
-    dialog.setStyleSheet(QStringLiteral(
-        "QDialog {background:#121212;} QLabel {color:#fafafa;}"
-        "QPushButton {background:#191919;color:white;border:1px solid #525252;"
-        "min-width:62px;padding:4px 7px;} QPushButton#discard {background:#ba2929;}"
-        "QPushButton#save {background:#1768b3;} QPushButton:focus {border:1px solid #dbebff;}"
-        "QPushButton:pressed {color:#ddd;}"));
     return static_cast<Choice>(dialog.exec()); // Escape and title-bar close return Rejected (0).
 }
 

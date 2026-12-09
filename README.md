@@ -55,6 +55,6 @@ The build uses `qmake6 -query` to locate Qt headers and libraries. For a custom 
 
 Leditor is licensed under the **GNU General Public License v3.0 or later (GPL-3.0-or-later)**. Qt and QScintilla retain their own licenses. [Read the full license](LICENSE).
 
-## AI-assisted development
+## Development Transparency
 
-Much of Leditor’s code is written with the help of generative AI under human supervision. The project maintainer sets the direction, reviews changes, and decides what gets released.
+Most of Leditor's code is generated with the assistance of artificial intelligence, under human supervision.

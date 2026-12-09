@@ -52,5 +52,34 @@ int main(int argc, char **argv) {
     check(area.text() == QStringLiteral("one\r\n\r\ntwo"), "insert above with CRLF");
     area.undo();
     check(area.text() == QStringLiteral("one\r\ntwo"), "undo insert above");
+    area.setText("z\r\nb\na\rEnd");
+    area.setSelection(0, 0, 3, 0);
+    line_edits::sortLines(area);
+    check(area.text() == "a\r\nb\nz\rEnd", "stable line sort with original separators");
+    area.undo();
+    check(area.text() == "z\r\nb\na\rEnd", "undo line sort");
+    area.setText("keep:cb\r\na!");
+    area.setSelection(0, 5, 1, 1);
+    line_edits::sortCharacters(area);
+    check(area.text() == "keep:ab\r\nc!", "character sort preserves selection bounds and CRLF");
+    area.setText("a  \r\nb\t");
+    area.setCursorPosition(1, 2);
+    check(line_edits::trim(area, true) == 1 && area.text() == "a\r\nb\t", "typing whitespace is deferred");
+    line_edits::trim(area, false);
+    check(area.text() == "a\r\nb", "explicit save trims last line");
+    area.setText("word");
+    area.selectAll();
+    check(line_edits::pair(area, '(') && area.text() == "(word)" && area.selectedText() == "word",
+          "pair around selection");
+    area.undo();
+    check(area.text() == "word", "undo a pair as one edit");
+    area.setPercent(135);
+    check(area.SendScintilla(S::SCI_STYLEGETSIZEFRACTIONAL, 0) ==
+          area.SendScintilla(S::SCI_STYLEGETSIZEFRACTIONAL, S::STYLE_LINENUMBER), "proportional margin zoom");
+    area.show();
+    app.processEvents();
+    const auto *numbers = area.findChild<QWidget *>("lineNumbers");
+    check(numbers && numbers->isVisible() && numbers->x() > area.viewport()->geometry().right(),
+          "line numbers follow the right edge of the editing area");
     return 0;
 }

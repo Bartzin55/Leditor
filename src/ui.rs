@@ -65,9 +65,9 @@ extern "C" {
     fn ui_needs_prompt(w: *mut c_void) -> bool;
     fn ui_confirm(w: *mut c_void) -> Choice;
     fn ui_choose(w: *mut c_void, save: bool, current: Bytes) -> Bytes;
-    fn ui_write(w: *mut c_void, path: Bytes, bom: bool) -> bool;
+    fn ui_write(w: *mut c_void, path: Bytes) -> bool;
     fn ui_saved(w: *mut c_void, path: Bytes);
-    fn ui_show_document(w: *mut c_void, path: Bytes, text: Bytes, eol: i32);
+    fn ui_show_document(w: *mut c_void, path: Bytes, text: Bytes, eol: i32, bom: bool);
     fn ui_duplicate(w: *mut c_void);
     fn ui_rename(w: *mut c_void) -> Bytes;
     fn ui_confirm_close_all(w: *mut c_void) -> bool;
@@ -109,19 +109,20 @@ impl View {
     pub fn choose_save(&mut self, current: Option<&str>) -> Option<String> {
         self.choose(true, current.unwrap_or_default())
     }
-    pub fn write(&mut self, path: &str, bom: bool) -> bool {
-        unsafe { ui_write(self.0, path.into(), bom) }
+    pub fn write(&mut self, path: &str) -> bool {
+        unsafe { ui_write(self.0, path.into()) }
     }
     pub fn saved(&mut self, path: &str) {
         unsafe { ui_saved(self.0, path.into()) }
     }
-    pub fn show_document(&mut self, path: Option<&str>, text: &[u8]) {
+    pub fn show_document(&mut self, path: Option<&str>, text: &[u8], bom: bool) {
         unsafe {
             ui_show_document(
                 self.0,
                 path.unwrap_or_default().into(),
                 text.into(),
                 eol(text),
+                bom,
             )
         }
     }

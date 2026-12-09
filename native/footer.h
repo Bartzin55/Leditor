@@ -106,7 +106,8 @@ public:
             .arg(locale.toString(qlonglong(editor.SendScintilla(S::SCI_LINEFROMPOSITION, pos) + 1)),
                  locale.toString(qlonglong(editor.SendScintilla(S::SCI_GETCOLUMN, pos) + 1))));
         const bool dirty = editor.isModified();
-        status->setText(saving ? Leditor::tr("◌ Saving…") : dirty ? Leditor::tr("⚠ There are unsaved changes") : QString());
+        status->setText(saving ? Leditor::tr("◌ Saving…") : dirty && !editor.autoError.isEmpty() ? Leditor::tr("⚠ Autosave failed") : dirty ? Leditor::tr("⚠ There are unsaved changes") : QString());
+        status->setToolTip(dirty ? editor.autoError : QString());
         const QString ink = dirty && !saving ? QStringLiteral("color:#ffe88b") : QString();
         if (status->styleSheet() != ink) status->setStyleSheet(ink);
         const long eol = editor.SendScintilla(S::SCI_GETEOLMODE);

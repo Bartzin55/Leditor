@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.5.0-alpha — 2026-12-06
+
+- Salvamento automático por aba com atraso de 650 ms, substituição atômica e detecção de mudanças externas.
+- Restauração local de arquivos, rascunhos, ordem das abas, seleção e zoom. Ambas as opções começam ligadas e podem ser alteradas em Outros.
+- Abertura de pastas em um painel de diretórios do Qt e restauração das raízes e expansões da sessão.
+- Zoom percentual do texto e da numeração à direita entre 5% e 800%, com campo editável, ações de 5 pontos, atalhos e rolagem com parada breve em 100%.
+- Pares de delimitadores em negrito e sublinhado amarelo, marcadores de espaços/tabulações e guias de indentação, configuráveis em Exibir.
+- Fechamento automático de delimitadores, limpeza opcional de espaços finais e ordenação alfabética de linhas ou grafemas selecionados.
+- Catálogos inglês, português brasileiro e espanhol, ajuda de atalhos, documentação e testes nativos atualizados.
+
 ## 0.4.1 — 2026-12-05
 
 - Linha atual em cinza mais claro que o fundo da área de edição, com texto claro.

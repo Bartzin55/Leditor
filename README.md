@@ -1,4 +1,4 @@
-# Leditor 0.4.1
+# Leditor 0.5.0-alpha
 
 Editor de texto UTF-8 para Linux e Windows. O editor usa Qt 6 Widgets e QScintilla 2 e funciona offline. Cada aba mantém seu documento, cursor e histórico de edição. A interface está disponível em inglês, português brasileiro e espanhol. O editor abre com uma aba vazia pronta para digitar.
 
@@ -43,17 +43,18 @@ O build usa `qmake6 -query` para localizar os cabeçalhos e as bibliotecas. Em u
 
 ## Usar o editor
 
-O aplicativo começa com uma aba **Sem título** (Untitled / Sin título). O menu **Arquivo** reúne as cinco ações abaixo.
+Na primeira execução, o editor abre uma aba **Sem título** (Untitled / Sin título). Nas execuções seguintes, pode restaurar a sessão anterior. O menu **Arquivo** reúne as ações abaixo.
 
 | Ação | Comportamento |
 | --- | --- |
-| New file | Abre um documento vazio chamado Untitled. Ele permanece em memória até o primeiro salvamento. |
+| New file | Abre um documento vazio chamado Untitled. Com a restauração de sessão ligada, o rascunho pode ser recuperado antes do primeiro salvamento. |
 | Open file… | Abre o seletor de arquivos do Qt com integração nativa quando disponível. Valida o UTF-8 e abre uma aba. Reabrir o mesmo arquivo seleciona a aba existente. |
+| Open folder… | Abre uma pasta no painel lateral. Cada raiz tem uma aba com botão de fechamento. Expanda os diretórios e use duplo clique para abrir um arquivo no editor. |
 | Close file | Fecha a aba ativa. Ao fechar a última aba, abre um novo documento vazio. |
 | Save | Grava no caminho atual. No primeiro salvamento, abre Save as. |
 | Save as… | Permite escolher nome e pasta. Após a gravação, o documento passa a usar esse caminho. |
 
-Ao fechar um documento com alterações, um documento sem caminho que recebeu um nome ou ao sair com esses documentos abertos, **Save** grava antes de continuar, **Don't save** descarta as alterações e **Cancel** mantém a edição. Cancelar o seletor de salvamento ou encontrar um erro de escrita também mantém o documento aberto. Uma aba vazia, sem alterações e com o título padrão fecha diretamente.
+Ao fechar um documento com alterações, um documento sem caminho que recebeu um nome ou ao sair com a restauração de sessão desligada, **Save** grava antes de continuar, **Don't save** descarta as alterações e **Cancel** mantém a edição. Cancelar o seletor de salvamento ou encontrar um erro de escrita também mantém o documento aberto. Uma aba vazia, sem alterações e com o título padrão fecha diretamente.
 
 A seleção, a área de transferência, a edição e o histórico de desfazer/refazer são do QScintilla. O botão **+** abre outra aba Untitled. O **×** aparece ao passar o mouse sobre a aba. Um ponto amarelo indica alterações desde o último salvamento. **Save as** avisa quando o destino pertence a outra aba aberta.
 
@@ -108,6 +109,37 @@ Com uma seleção ativa, somente os três primeiros contadores ficam em azul-cla
 
 O Leditor salva as preferências por usuário usando o QSettings do Qt. Idioma, quebra automática, numeração de linhas, conversão de tabulações, largura da indentação, zoom usado para novas abas e geometria da janela são restaurados na próxima execução. No Linux, a configuração normalmente fica em `~/.config/Leditor/Leditor.conf` (ou sob `XDG_CONFIG_HOME`). No Windows, o Qt usa o registro do usuário em `HKEY_CURRENT_USER\Software\Leditor\Leditor`.
 
+### Salvamento automático e sessão
+
+Em **Outros**, **Salvamento automático** e **Restaurar sessão** começam ligados. Desligar o salvamento desmarca a restauração e desabilita sua caixa. Ao religar o salvamento, você pode marcar a restauração novamente.
+
+- Cada aba com um caminho próprio é salva após **650 ms** sem novas alterações, inclusive em segundo plano. A gravação usa arquivo temporário e substituição atômica, preservando BOM e quebras de linha. Antes de substituir o arquivo automaticamente, o editor compara seu conteúdo com a última versão que abriu ou gravou.
+- Em caso de erro ou alteração externa, a aba conserva o texto editado. O rodapé indica a falha, com o motivo na dica do aviso. Uma nova edição tenta o salvamento novamente. Use **Salvar como** para gravar em outro destino. O salvamento manual de um arquivo alterado externamente pede confirmação.
+- Com a restauração ligada, a sessão guarda a ordem das abas, a aba ativa, a seleção, o zoom, as pastas abertas e os diretórios expandidos. Abas sem nome ou ainda pendentes incluem seu conteúdo UTF-8 na cópia de recuperação. A atualização ocorre após uma breve pausa e novamente ao sair. Uma aba sem caminho continua pedindo um destino no primeiro **Salvar**.
+- Ao sair, o editor conclui as gravações pendentes e registra a sessão. Se um arquivo tiver mudado no disco, a edição pendente é recuperada com proteção contra substituição automática. Se o caminho já não puder ser aberto, o rascunho disponível volta em uma aba independente. Caminhos indisponíveis sem rascunho são informados e tentados na próxima abertura.
+- O fechamento explícito de abas continua respeitando **Salvar**, **Não salvar** e **Cancelar**. Com a restauração desligada, sair volta a usar os prompts individuais. Se a sessão não puder ser gravada, a janela fica aberta.
+- A sessão é local ao usuário, em `session.cbor` na pasta de dados do aplicativo indicada pelo Qt. Uma instância por vez escreve nesse arquivo. Uma segunda instância informa que usará os prompts normais. Desativar **Restaurar sessão** encerra a recuperação e remove o registro da sessão dessa janela.
+
+### Zoom e exibição
+
+**Exibir → Zoom** aceita percentuais inteiros de **5% a 800%**. O padrão é **100%**. O texto e a numeração à direita da aba ativa usam a mesma escala. O último percentual escolhido é o padrão para novas abas.
+
+| Comando | Efeito |
+| --- | --- |
+| Ctrl + sinal de mais / Aumentar zoom | Soma 5 pontos percentuais. |
+| Ctrl + sinal de menos / Diminuir zoom | Subtrai 5 pontos percentuais. |
+| Ctrl + sinal de igual / Redefinir zoom | Retorna a 100%. |
+| Ctrl + rolagem | Ajusta o zoom conforme o deslocamento da roda ou do touchpad. Ao cruzar 100%, a rolagem para brevemente nesse valor. |
+
+Em **Exibir**, é possível alternar separadamente o realce dos pares de parênteses, colchetes e chaves, os marcadores de espaços e tabulações e as guias verticais de indentação. As três opções começam ligadas. O par junto ao cursor recebe negrito e sublinhado amarelo.
+
+### Delimitadores, espaços finais e ordenação
+
+- **Fechar delimitadores automaticamente** começa ligado. Digitar um delimitador de abertura insere o par e deixa o cursor no meio. Com texto selecionado, o par envolve a seleção. Digitar o fechamento que já está junto ao cursor avança sobre ele. São aceitos parênteses, colchetes, chaves e aspas simples e duplas.
+- **Remover espaços no fim das linhas ao salvar** começa desligado. Quando ativado, remove espaços e tabulações finais, mantendo as quebras de linha. No salvamento em segundo plano, espaços que você ainda está digitando no fim da linha são conservados até mudar de linha ou salvar explicitamente.
+- **Ordenar linhas selecionadas** ordena as linhas lógicas atingidas pela seleção e conserva a sequência original de separadores LF, CRLF ou CR.
+- **Ordenar caracteres selecionados** ordena os grafemas da seleção, mantendo acentos combinantes e sequências de emoji unidos. As quebras de linha mantêm o lugar. Ambas as ordenações seguem a comparação alfabética da localidade do sistema, ignoram diferenças de caixa e podem ser desfeitas em uma única operação.
+
 ## Arquivos e gravação
 
 - Aceita arquivos regulares em UTF-8 com ou sem BOM. Preserva o BOM e as quebras de linha existentes, inclusive quando são mistas. Documentos novos são salvos sem BOM.
@@ -123,7 +155,10 @@ O Leditor salva as preferências por usuário usando o QSettings do Qt. Idioma, 
 | `src/document.rs` | Leitura e validação dos bytes, BOM, convenção de fim de linha e testes. |
 | `src/ui.rs` | Interface Rust para chamadas nativas síncronas. |
 | `native/bridge.h` | Contrato C entre o Rust e o adaptador C++. |
-| `native/window.cpp` | Widgets do Qt, diálogos, sinais e gravação com QSaveFile. |
+| `native/window.cpp` e `native/menus.cpp` | Janela, ações, atalhos e integração com os documentos. |
+| `native/session.h`, `native/persistence.cpp` e `native/file_save.h` | Sessão local, temporizadores, proteção contra alterações externas e gravação atômica. |
+| `native/folders.h` | Raízes e árvores de diretórios com o modelo de arquivos do Qt. |
+| `native/line_edits.h` | Ordenação, pares de delimitadores e limpeza de espaços finais. |
 | `native/tab_bar.h` | Abas, indicador de alteração e botão de fechamento. |
 | `native/text_area.h` | Configuração do QScintilla e cálculo da extensão de rolagem com as medidas do motor. |
 | `native/document_stats.h` e `native/footer.h` | Contadores por linha, seleções e apresentação do rodapé. |
@@ -137,7 +172,7 @@ As mensagens do aplicativo usam o contexto Qt `Leditor`. Os catálogos compilado
 
 ```sh
 for lang in en pt_BR es; do
-    lupdate native/window.cpp native/footer.h -locations none -no-obsolete -source-language en -target-language "$lang" -ts "locales/translations/leditor_$lang.ts"
+    lupdate native -locations none -no-obsolete -source-language en -target-language "$lang" -ts "locales/translations/leditor_$lang.ts"
 done
 # Após revisar as traduções no Qt Linguist:
 lrelease locales/translations/leditor_en.ts
@@ -155,7 +190,7 @@ cargo fmt --check
 cargo clippy --all-targets -- -D warnings
 ```
 
-Os testes Rust cobrem UTF-8 inválido, preservação de bytes/BOM e seleção da quebra de linha. No Linux, o teste nativo abaixo também verifica as contagens, a seleção, as conversões Unicode e a inserção de linha com CRLF. Ele usa as mesmas bibliotecas da aplicação.
+Os testes Rust cobrem UTF-8 inválido, preservação de bytes/BOM e seleção da quebra de linha. No Linux, o teste nativo abaixo também verifica as contagens, a seleção, as conversões Unicode, a inserção de linha com CRLF, as ordenações, a limpeza de espaços, os pares e a escala da margem. Ele usa as mesmas bibliotecas da aplicação.
 
 ```sh
 c++ -std=c++17 -fPIC tests/editor_checks.cpp -o /tmp/leditor-editor-checks $(pkg-config --cflags --libs Qt6Widgets) -lqscintilla2_qt6

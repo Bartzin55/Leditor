@@ -1,0 +1,319 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#include "window.h"
+#include <Qsci/qscicommandset.h>
+#include <QActionGroup>
+#include <QClipboard>
+#include <QDate>
+#include <QDialogButtonBox>
+#include <QFileDialog>
+#include <QHeaderView>
+#include <QMenuBar>
+#include <QTableWidget>
+#include <QWidgetAction>
+
+void Window::changeLanguage(const QString &code) {
+    if (language.code == code) return;
+    prefs.setValue("ui/language", code);
+    language.select(code);
+    // Rebuild translated menus only. Documents and their undo stacks stay in place.
+    for (auto *action : menuBar()->actions()) {
+        menuBar()->removeAction(action);
+        action->menu()->deleteLater();
+    }
+    createMenus();
+    plus->setAccessibleName(Leditor::tr("New tab"));
+    plus->setToolTip(plus->accessibleName());
+    for (int i = 0; i < tabs->count(); ++i) {
+        auto *area = static_cast<TextArea *>(tabs->tabData(i).value<QWidget *>());
+        if (area->defaultTitle) {
+            area->displayName = Leditor::tr("Untitled");
+            tabs->setTabText(i, area->displayName);
+        }
+        auto *close = tabs->tabButton(i, QTabBar::RightSide)->findChild<QToolButton *>();
+        close->setAccessibleName(Leditor::tr("Close tab"));
+        close->setToolTip(close->accessibleName());
+    }
+    activate();
+}
+
+void Window::createMenus() {
+    auto *file = menuBar()->addMenu(Leditor::tr("&File"));
+    auto add = [&](QString label, QKeySequence key, Action action) {
+        auto *item = file->addAction(label);
+        item->setShortcut(key);
+        connect(item, &QAction::triggered, this, [this, action] { invoke(action); });
+        return item;
+    };
+    add(Leditor::tr("&New file"), QKeySequence::New, Action::New);
+    add(Leditor::tr("&Open file…"), QKeySequence::Open, Action::Open);
+    file->addAction(Leditor::tr("Open folder…"), this, [this] {
+        const QString dir = QFileDialog::getExistingDirectory(this, Leditor::tr("Open folder"));
+        if (!dir.isEmpty()) folders->open(dir);
+    });
+    closeFile = add(Leditor::tr("&Close file"), QKeySequence(QStringLiteral("Ctrl+W")), Action::Close);
+    file->addSeparator();
+    saveFile = add(Leditor::tr("&Save"), QKeySequence::Save, Action::Save);
+    saveAs = add(Leditor::tr("Save &as…"), QKeySequence(QStringLiteral("Ctrl+Shift+S")), Action::SaveAs);
+    createEditMenu();
+    auto *view = menuBar()->addMenu(Leditor::tr("&View"));
+    numbers = view->addAction(Leditor::tr("Line numbers"));
+    wrap = view->addAction(Leditor::tr("Word wrap"));
+    numbers->setCheckable(true);
+    wrap->setCheckable(true);
+    numbers->setChecked(prefs.value("view/lineNumbers", true).toBool());
+    wrap->setChecked(prefs.value("view/wordWrap", false).toBool());
+    for (auto *item : {numbers, wrap}) {
+        connect(item, &QAction::toggled, this, [this] {
+            prefs.setValue("view/lineNumbers", numbers->isChecked());
+            prefs.setValue("view/wordWrap", wrap->isChecked());
+            for (int i = 0; i < stack->count(); ++i)
+                static_cast<TextArea *>(stack->widget(i))->configure(numbers->isChecked(), wrap->isChecked());
+        });
+    }
+    viewingOptions(view);
+    auto *other = menuBar()->addMenu(Leditor::tr("&Other"));
+    sessionOptions(other);
+    auto *languages = other->addMenu(Leditor::tr("Language"));
+    auto *group = new QActionGroup(languages);
+    auto addLanguage = [&](const QString &name, const QString &code) {
+        auto *option = languages->addAction(name);
+        group->addAction(option);
+        option->setCheckable(true);
+        option->setChecked(language.code == code);
+        connect(option, &QAction::triggered, this, [this, code] { changeLanguage(code); });
+    };
+    addLanguage(QStringLiteral("English"), "en");
+    addLanguage(QStringLiteral("Português (Brasil)"), "pt_BR");
+    addLanguage(QStringLiteral("Español"), "es");
+    connect(other->addAction(Leditor::tr("Keyboard shortcuts")), &QAction::triggered,
+            this, [this] { shortcuts(); });
+    connect(other->addAction(Leditor::tr("About")), &QAction::triggered,
+            this, [this] { about(); });
+}
+
+void Window::createEditMenu() {
+    auto *edit = menuBar()->addMenu(Leditor::tr("&Edit"));
+    undo = edit->addAction(Leditor::tr("Undo"));
+    redo = edit->addAction(Leditor::tr("Redo"));
+    undo->setShortcut(QKeySequence(QStringLiteral("Ctrl+Z")));
+    redo->setShortcut(QKeySequence(QStringLiteral("Ctrl+Y")));
+    connect(undo, &QAction::triggered, this, [this] { if (text) text->undo(); });
+    connect(redo, &QAction::triggered, this, [this] { if (text) text->redo(); });
+    edit->addSeparator();
+    auto clipboardAction = [&](const QString &label, QKeySequence::StandardKey key,
+                               void (TextArea::*operation)()) {
+        auto *item = edit->addAction(label);
+        item->setShortcuts(key);
+        connect(item, &QAction::triggered, this, [this, operation] {
+            if (text) (text->*operation)();
+        });
+        return item;
+    };
+    cut = clipboardAction(Leditor::tr("Cut"), QKeySequence::Cut, &TextArea::cutText);
+    copy = clipboardAction(Leditor::tr("Copy"), QKeySequence::Copy, &TextArea::copyText);
+    paste = clipboardAction(Leditor::tr("Paste"), QKeySequence::Paste, &TextArea::paste);
+    connect(QApplication::clipboard(), &QClipboard::dataChanged, edit, [this] { updateClipboard(); });
+    connect(edit, &QMenu::aboutToShow, this, [this] { updateClipboard(); });
+    edit->addSeparator();
+    auto *cases = edit->addMenu(Leditor::tr("Convert case"));
+    auto addCase = [&](const QString &label, LetterCase mode) {
+        cases->addAction(label, this, [this, mode] { if (text) convertCase(*text, mode); });
+    };
+    addCase(Leditor::tr("Uppercase the first letter"), LetterCase::First);
+    addCase(Leditor::tr("Uppercase The First Letter Of Each Word"), LetterCase::EachWord);
+    addCase(Leditor::tr("UPPERCASE ALL"), LetterCase::Upper);
+    addCase(Leditor::tr("lowercase all"), LetterCase::Lower);
+    auto *above = edit->addAction(Leditor::tr("Insert line above"), this, [this] { if (text) insertAbove(*text); });
+    above->setShortcuts({QKeySequence(QStringLiteral("Shift+Return")), QKeySequence(QStringLiteral("Shift+Enter"))});
+    edit->addAction(Leditor::tr("Insert line below"), this, [this] {
+        if (text) text->SendScintilla(QsciScintilla::SCI_NEWLINE);
+    });
+    edit->addSeparator();
+    spaces = edit->addAction(Leditor::tr("Convert tabs to spaces"));
+    spaces->setCheckable(true);
+    spaces->setChecked(prefs.value("edit/spaces", false).toBool());
+    auto *field = new QWidget(edit);
+    auto *fieldLayout = new QHBoxLayout(field);
+    auto *label = new QLabel(Leditor::tr("Number of spaces"), field);
+    width = new QSpinBox(field);
+    width->setRange(1, 8);
+    width->setValue(prefs.value("edit/width", 4).toInt());
+    width->setAccessibleName(label->text());
+    label->setBuddy(width);
+    fieldLayout->addWidget(label);
+    fieldLayout->addWidget(width);
+    auto *widthAction = new QWidgetAction(edit);
+    widthAction->setDefaultWidget(field);
+    edit->addAction(widthAction);
+    auto applyIndent = [this] {
+        prefs.setValue("edit/spaces", spaces->isChecked());
+        prefs.setValue("edit/width", width->value());
+        for (int i = 0; i < stack->count(); ++i)
+            static_cast<TextArea *>(stack->widget(i))->configureIndent(spaces->isChecked(), width->value());
+        updateFooter();
+    };
+    connect(spaces, &QAction::toggled, this, applyIndent);
+    connect(width, &QSpinBox::valueChanged, this, applyIndent);
+    editingOptions(edit);
+}
+
+void Window::connectEditorMenu(TextArea *area) {
+    area->setContextMenuPolicy(Qt::CustomContextMenu);
+    connect(area, &QWidget::customContextMenuRequested, this, [this, area](QPoint pos) {
+        if (area != text) return;
+        updateHistory();
+        updateClipboard();
+        QMenu menu(this);
+        menu.addActions({undo, redo});
+        menu.addSeparator();
+        menu.addActions({cut, copy, paste});
+        auto *del = menu.addAction(Leditor::tr("Delete"), area, &TextArea::removeSelectedText);
+        del->setEnabled(area->hasSelectedText());
+        menu.addSeparator();
+        menu.addAction(Leditor::tr("Select all"), area, [area] { area->selectAll(); });
+        menu.exec(area->viewport()->mapToGlobal(pos));
+    });
+}
+
+void Window::tabMenu(QPoint pos) {
+    const int index = tabs->tabAt(pos);
+    if (index < 0) return;
+    auto *target = static_cast<TextArea *>(tabs->tabData(index).value<QWidget *>());
+    QMenu menu(this);
+    auto add = [&](const QString &label, Action action) {
+        menu.addAction(label, this, [this, target, action] { onTab(target, action); });
+    };
+    add(Leditor::tr("Close"), Action::Close);
+    add(Leditor::tr("Close all"), Action::CloseAll);
+    menu.addSeparator();
+    add(Leditor::tr("Save"), Action::Save);
+    add(Leditor::tr("Save as…"), Action::SaveAs);
+    menu.addSeparator();
+    add(Leditor::tr("Duplicate"), Action::Duplicate);
+    add(Leditor::tr("Rename…"), Action::Rename);
+    menu.exec(tabs->mapToGlobal(pos));
+}
+
+void Window::about() {
+    QDialog dialog(this);
+    dialog.setWindowTitle(Leditor::tr("About"));
+    auto *layout = new QVBoxLayout(&dialog);
+    for (const auto &line : {QStringLiteral("Leditor"),
+             Leditor::tr("Version: %1").arg(QApplication::applicationVersion()),
+             Leditor::tr("Release date: %1").arg(QLocale().toString(QDate(2026, 12, 6), QLocale::ShortFormat)),
+             Leditor::tr("GitHub:")}) {
+        auto *label = new QLabel(line);
+        label->setAlignment(Qt::AlignCenter);
+        layout->addWidget(label);
+    }
+    auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok);
+    buttons->setCenterButtons(true);
+    layout->addWidget(buttons);
+    connect(buttons, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
+    dialog.exec();
+}
+void Window::shortcuts() {
+    QDialog dialog(this);
+    dialog.setWindowTitle(Leditor::tr("Keyboard shortcuts"));
+    auto *layout = new QVBoxLayout(&dialog);
+    auto *table = new QTableWidget(0, 2);
+    table->setHorizontalHeaderLabels({Leditor::tr("Shortcut"), Leditor::tr("Function")});
+    table->setEditTriggers(QAbstractItemView::NoEditTriggers);
+    table->verticalHeader()->hide();
+    QSet<QString> used;
+    auto add = [&](QKeySequence key, QString label) {
+        QString name = key.toString(QKeySequence::NativeText);
+        if (name.isEmpty() || used.contains(name)) return;
+        used.insert(name);
+        int row = table->rowCount();
+        table->insertRow(row);
+        table->setItem(row, 0, new QTableWidgetItem(name));
+        table->setItem(row, 1, new QTableWidgetItem(label));
+    };
+    add(QKeySequence(Qt::Key_Tab), Leditor::tr("Indent or insert one tab unit"));
+    add(QKeySequence(QStringLiteral("Shift+Tab")), Leditor::tr("Unindent current or selected lines"));
+    for (auto *menu : menuBar()->findChildren<QMenu *>())
+        for (auto *action : menu->actions())
+            for (auto key : action->shortcuts()) add(key, QString(action->text()).remove('&'));
+    for (const auto &entry : {qMakePair(Leditor::tr("Ctrl + wheel up"), Leditor::tr("Zoom in")),
+                              qMakePair(Leditor::tr("Ctrl + wheel down"), Leditor::tr("Zoom out"))}) {
+        const int row = table->rowCount();
+        table->insertRow(row);
+        table->setItem(row, 0, new QTableWidgetItem(entry.first));
+        table->setItem(row, 1, new QTableWidgetItem(entry.second));
+    }
+    // Read the engine's active key map, including alternate bindings.
+    QsciScintilla defaults;
+    auto *engine = text ? static_cast<QsciScintilla *>(text) : &defaults;
+    for (auto *cmd : engine->standardCommands()->commands()) {
+        add(QKeySequence(cmd->key()), cmd->description());
+        add(QKeySequence(cmd->alternateKey()), cmd->description());
+    }
+    table->resizeColumnsToContents();
+    table->horizontalHeader()->setStretchLastSection(true);
+    layout->addWidget(table);
+    dialog.resize(580, 430);
+    dialog.exec();
+}
+
+QAction *Window::setting(QMenu *menu, const QString &label, const QString &key, bool initial) {
+    auto *item = menu->addAction(label);
+    item->setCheckable(true);
+    item->setChecked(prefs.value(key, initial).toBool());
+    connect(item, &QAction::toggled, this, [this, key](bool enabled) { prefs.setValue(key, enabled); });
+    return item;
+}
+
+void Window::viewingOptions(QMenu *view) {
+    view->addSeparator();
+    auto zoomAction = [&](const QString &caption, QList<QKeySequence> keys, int step) {
+        auto *item = view->addAction(caption, this, [this, step] {
+            if (text) text->setPercent(step ? text->zoomPercent + step : 100);
+        });
+        item->setShortcuts(keys);
+    };
+    zoomAction(Leditor::tr("Zoom in"), {QKeySequence("Ctrl++"), QKeySequence("Ctrl+Shift++")}, 5);
+    zoomAction(Leditor::tr("Zoom out"), {QKeySequence("Ctrl+-")}, -5);
+    zoomAction(Leditor::tr("Reset zoom"), {QKeySequence("Ctrl+=")}, 0);
+    auto *field = new QWidget(view);
+    auto *row = new QHBoxLayout(field);
+    auto *label = new QLabel(Leditor::tr("Zoom"), field);
+    zoomBox = new QSpinBox(field);
+    zoomBox->setRange(5, 800);
+    zoomBox->setValue(text ? text->zoomPercent : 100);
+    zoomBox->setKeyboardTracking(false);
+    zoomBox->setSuffix("%");
+    zoomBox->setAccessibleName(label->text());
+    label->setBuddy(zoomBox);
+    row->addWidget(label); row->addWidget(zoomBox);
+    auto *widgetAction = new QWidgetAction(view);
+    widgetAction->setDefaultWidget(field);
+    view->addAction(widgetAction);
+    connect(zoomBox, &QSpinBox::valueChanged, this, [this](int pct) { if (text) text->setPercent(pct); });
+    view->addSeparator();
+    matchBraces = setting(view, Leditor::tr("Match brackets"), "view/brackets", true);
+    showSpace = setting(view, Leditor::tr("Show whitespace"), "view/whitespace", true);
+    guides = setting(view, Leditor::tr("Indentation guides"), "view/guides", true);
+    for (auto *option : {matchBraces, showSpace, guides})
+        connect(option, &QAction::toggled, this, [this] {
+            for (int i = 0; i < stack->count(); ++i)
+                static_cast<TextArea *>(stack->widget(i))->visuals(matchBraces->isChecked(), showSpace->isChecked(), guides->isChecked());
+        });
+}
+
+void Window::editingOptions(QMenu *edit) {
+    edit->addSeparator();
+    pairs = setting(edit, Leditor::tr("Auto-close delimiters"), "edit/pairs", true);
+    connect(pairs, &QAction::toggled, this, [this](bool enabled) {
+        for (int i = 0; i < stack->count(); ++i) static_cast<TextArea *>(stack->widget(i))->autoPairs = enabled;
+    });
+    trim = setting(edit, Leditor::tr("Trim trailing whitespace on save"), "edit/trim", false);
+    edit->addSeparator();
+    auto *lines = edit->addAction(Leditor::tr("Sort selected lines"), this, [this] { if (text) line_edits::sortLines(*text); });
+    auto *chars = edit->addAction(Leditor::tr("Sort selected characters"), this, [this] { if (text) line_edits::sortCharacters(*text); });
+    connect(edit, &QMenu::aboutToShow, edit, [this, lines, chars] {
+        const bool selected = text && !text->SendScintilla(QsciScintilla::SCI_GETSELECTIONEMPTY);
+        lines->setEnabled(selected); chars->setEnabled(selected);
+    });
+}
+

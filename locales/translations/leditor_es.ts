@@ -289,5 +289,99 @@
         <source>Encoding: %1 · EOL: %2 · Format: %3</source>
         <translation>Codificación: %1 · EOL: %2 · Formato: %3</translation>
     </message>
+    <message>
+        <source>Open folder…</source>
+        <translation>Abrir carpeta…</translation>
+    </message>
+    <message>
+        <source>Open folder</source>
+        <translation>Abrir carpeta</translation>
+    </message>
+    <message>
+        <source>Ctrl + wheel up</source>
+        <translation>Ctrl + rueda hacia arriba</translation>
+    </message>
+    <message>
+        <source>Zoom in</source>
+        <translation>Aumentar zoom</translation>
+    </message>
+    <message>
+        <source>Ctrl + wheel down</source>
+        <translation>Ctrl + rueda hacia abajo</translation>
+    </message>
+    <message>
+        <source>Zoom out</source>
+        <translation>Reducir zoom</translation>
+    </message>
+    <message>
+        <source>Reset zoom</source>
+        <translation>Restablecer zoom</translation>
+    </message>
+    <message>
+        <source>Zoom</source>
+        <translation>Zoom</translation>
+    </message>
+    <message>
+        <source>Match brackets</source>
+        <translation>Resaltar pares de delimitadores</translation>
+    </message>
+    <message>
+        <source>Show whitespace</source>
+        <translation>Mostrar espacios y tabulaciones</translation>
+    </message>
+    <message>
+        <source>Indentation guides</source>
+        <translation>Guías de sangría</translation>
+    </message>
+    <message>
+        <source>Auto-close delimiters</source>
+        <translation>Cerrar delimitadores automáticamente</translation>
+    </message>
+    <message>
+        <source>Trim trailing whitespace on save</source>
+        <translation>Eliminar espacios al final de las líneas al guardar</translation>
+    </message>
+    <message>
+        <source>Sort selected lines</source>
+        <translation>Ordenar líneas seleccionadas</translation>
+    </message>
+    <message>
+        <source>Sort selected characters</source>
+        <translation>Ordenar caracteres seleccionados</translation>
+    </message>
+    <message>
+        <source>Autosave</source>
+        <translation>Guardado automático</translation>
+    </message>
+    <message>
+        <source>Restore session</source>
+        <translation>Restaurar sesión</translation>
+    </message>
+    <message>
+        <source>Session storage is busy or unavailable. This window will use normal save prompts.</source>
+        <translation>El almacenamiento de sesión está en uso o no está disponible. Esta ventana pedirá confirmación para guardar al salir.</translation>
+    </message>
+    <message>
+        <source>Could not save the session. Keep this window open or save files manually.
+%1</source>
+        <translation>No se pudo guardar la sesión. Mantén esta ventana abierta o guarda los archivos manualmente.
+%1</translation>
+    </message>
+    <message>
+        <source>Some session paths are unavailable. Leditor will try them again on the next launch.</source>
+        <translation>Algunas rutas de la sesión no están disponibles. Leditor intentará abrirlas de nuevo al iniciarse.</translation>
+    </message>
+    <message>
+        <source>⚠ Autosave failed</source>
+        <translation>⚠ Error de guardado automático</translation>
+    </message>
+    <message>
+        <source>File changed or is unavailable on disk. Use Save As to keep your edits.</source>
+        <translation>El archivo ha cambiado o no está disponible en el disco. Usa Guardar como para conservar tus cambios.</translation>
+    </message>
+    <message>
+        <source>The file on disk has changed or is missing. Save your version to this path?</source>
+        <translation>El archivo del disco ha cambiado o ya no está disponible. ¿Guardar tu versión en esta ruta?</translation>
+    </message>
 </context>
 </TS>

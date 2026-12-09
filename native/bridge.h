@@ -15,9 +15,9 @@ int ui_run(void *state, Dispatch dispatch, Bytes english, Bytes portuguese, Byte
 bool ui_needs_prompt(Window *w);
 Choice ui_confirm(Window *w);
 Bytes ui_choose(Window *w, bool save, Bytes current);
-bool ui_write(Window *w, Bytes path, bool bom);
+bool ui_write(Window *w, Bytes path);
 void ui_saved(Window *w, Bytes path);
-void ui_show_document(Window *w, Bytes path, Bytes text, int eol);
+void ui_show_document(Window *w, Bytes path, Bytes text, int eol, bool bom);
 void ui_duplicate(Window *w);
 Bytes ui_rename(Window *w);
 bool ui_confirm_close_all(Window *w);

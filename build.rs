@@ -41,22 +41,24 @@ fn main() {
             "Use the MSYS2 UCRT64 Rust toolchain (see README.md)"
         );
     }
-    let object = out.join("window.o");
-    let mut compile = Command::new(cxx);
-    compile.args(["-std=c++17", "-O2", "-Wall", "-Wextra"]);
-    if windows {
-        compile.arg("-DQSCINTILLA_DLL");
-    } else {
-        compile.arg("-fPIC");
+    let mut archive = Command::new(ar);
+    archive.arg("crs").arg(out.join("libleditor_ui.a"));
+    for source in ["window", "menus", "persistence"] {
+        let object = out.join(format!("{source}.o"));
+        let mut compile = Command::new(&cxx);
+        compile.args(["-std=c++17", "-O2", "-Wall", "-Wextra"]);
+        compile.arg(if windows { "-DQSCINTILLA_DLL" } else { "-fPIC" });
+        for dir in ["", "QtCore", "QtGui", "QtWidgets"] {
+            compile.arg("-I").arg(headers.join(dir));
+        }
+        run(compile
+            .arg("-c")
+            .arg(format!("native/{source}.cpp"))
+            .arg("-o")
+            .arg(&object));
+        archive.arg(object);
     }
-    for dir in ["", "QtCore", "QtGui", "QtWidgets"] {
-        compile.arg("-I").arg(headers.join(dir));
-    }
-    run(compile.args(["-c", "native/window.cpp", "-o"]).arg(&object));
-    run(Command::new(ar)
-        .arg("crs")
-        .arg(out.join("libleditor_ui.a"))
-        .arg(object));
+    run(&mut archive);
     println!("cargo:rustc-link-search=native={}", out.display());
     println!("cargo:rustc-link-search=native={}", libraries.display());
     println!("cargo:rustc-link-lib=static=leditor_ui");

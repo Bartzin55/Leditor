@@ -23,7 +23,7 @@ impl Editor {
                 None => return false,
             },
         };
-        if !view.write(&path, doc.bom) {
+        if !view.write(&path) {
             return false;
         }
         view.saved(&path);
@@ -45,7 +45,7 @@ impl Editor {
     fn handle(&mut self, view: &mut View, action: Action) -> bool {
         match action {
             Action::New => {
-                view.show_document(None, &[]);
+                view.show_document(None, &[], false);
                 self.documents.push(Document::default());
             }
             Action::Open => {
@@ -58,10 +58,13 @@ impl Editor {
                 }
                 match Loaded::open(path) {
                     Ok(file) => {
-                        view.show_document(file.meta.path.as_deref(), file.text());
+                        view.show_document(file.meta.path.as_deref(), file.text(), file.meta.bom);
                         self.documents.push(file.meta);
                     }
-                    Err(error) => view.open_error(&error),
+                    Err(error) => {
+                        view.open_error(&error);
+                        return false;
+                    }
                 }
             }
             Action::Close if self.may_leave(view) => {
@@ -73,15 +76,11 @@ impl Editor {
                 view.close_tab();
             }
             Action::Duplicate => {
-                let Some(source) = self.documents.get(view.active()) else {
+                if self.documents.get(view.active()).is_none() {
                     return false;
-                };
-                let duplicate = Document {
-                    path: None,
-                    bom: source.bom,
-                };
+                }
                 view.duplicate();
-                self.documents.push(duplicate);
+                self.documents.push(Document::default());
             }
             Action::Rename => {
                 let Some(doc) = self.documents.get_mut(view.active()) else {
@@ -119,7 +118,7 @@ impl Editor {
             _ => return false,
         }
         if self.documents.is_empty() && matches!(action, Action::Close | Action::CloseAll) {
-            view.show_document(None, &[]);
+            view.show_document(None, &[], false);
             self.documents.push(Document::default());
         }
         true

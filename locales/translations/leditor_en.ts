@@ -289,5 +289,99 @@
         <source>Encoding: %1 · EOL: %2 · Format: %3</source>
         <translation>Encoding: %1 · EOL: %2 · Format: %3</translation>
     </message>
+    <message>
+        <source>Open folder…</source>
+        <translation>Open folder…</translation>
+    </message>
+    <message>
+        <source>Open folder</source>
+        <translation>Open folder</translation>
+    </message>
+    <message>
+        <source>Ctrl + wheel up</source>
+        <translation>Ctrl + wheel up</translation>
+    </message>
+    <message>
+        <source>Zoom in</source>
+        <translation>Zoom in</translation>
+    </message>
+    <message>
+        <source>Ctrl + wheel down</source>
+        <translation>Ctrl + wheel down</translation>
+    </message>
+    <message>
+        <source>Zoom out</source>
+        <translation>Zoom out</translation>
+    </message>
+    <message>
+        <source>Reset zoom</source>
+        <translation>Reset zoom</translation>
+    </message>
+    <message>
+        <source>Zoom</source>
+        <translation>Zoom</translation>
+    </message>
+    <message>
+        <source>Match brackets</source>
+        <translation>Match brackets</translation>
+    </message>
+    <message>
+        <source>Show whitespace</source>
+        <translation>Show whitespace</translation>
+    </message>
+    <message>
+        <source>Indentation guides</source>
+        <translation>Indentation guides</translation>
+    </message>
+    <message>
+        <source>Auto-close delimiters</source>
+        <translation>Auto-close delimiters</translation>
+    </message>
+    <message>
+        <source>Trim trailing whitespace on save</source>
+        <translation>Trim trailing whitespace on save</translation>
+    </message>
+    <message>
+        <source>Sort selected lines</source>
+        <translation>Sort selected lines</translation>
+    </message>
+    <message>
+        <source>Sort selected characters</source>
+        <translation>Sort selected characters</translation>
+    </message>
+    <message>
+        <source>Autosave</source>
+        <translation>Autosave</translation>
+    </message>
+    <message>
+        <source>Restore session</source>
+        <translation>Restore session</translation>
+    </message>
+    <message>
+        <source>Session storage is busy or unavailable. This window will use normal save prompts.</source>
+        <translation>Session storage is busy or unavailable. This window will use normal save prompts.</translation>
+    </message>
+    <message>
+        <source>Could not save the session. Keep this window open or save files manually.
+%1</source>
+        <translation>Could not save the session. Keep this window open or save files manually.
+%1</translation>
+    </message>
+    <message>
+        <source>Some session paths are unavailable. Leditor will try them again on the next launch.</source>
+        <translation>Some session paths are unavailable. Leditor will try them again on the next launch.</translation>
+    </message>
+    <message>
+        <source>⚠ Autosave failed</source>
+        <translation>⚠ Autosave failed</translation>
+    </message>
+    <message>
+        <source>File changed or is unavailable on disk. Use Save As to keep your edits.</source>
+        <translation>File changed or is unavailable on disk. Use Save As to keep your edits.</translation>
+    </message>
+    <message>
+        <source>The file on disk has changed or is missing. Save your version to this path?</source>
+        <translation>The file on disk has changed or is missing. Save your version to this path?</translation>
+    </message>
 </context>
 </TS>

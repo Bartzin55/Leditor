@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "bridge.h"
+#include "footer.h"
+#include <QActionGroup>
+#include <QSettings>
 #include "text_area.h"
 #include "tab_bar.h"
 #include <Qsci/qscicommandset.h>
@@ -40,23 +43,14 @@ QString string(Bytes bytes) {
     return QString::fromUtf8(reinterpret_cast<const char *>(bytes.data), bytes.len);
 }
 
-struct Leditor {
-    Q_DECLARE_TR_FUNCTIONS(Leditor)
-};
-
-
 }
 
 struct Window : QMainWindow {
-    Window(void *state, Dispatch dispatch) : state(state), dispatch(dispatch) {
+    Window(void *state, Dispatch dispatch, Language &language) : state(state), dispatch(dispatch), language(language) {
         setObjectName("leditor");
         resize(1000, 580);
         stack = new QStackedWidget(this);
         stack->setContentsMargins(4, 2, 4, 4);
-        welcome = new QLabel(Leditor::tr("Open or create a file"), stack);
-        welcome->setObjectName("welcome");
-        welcome->setAlignment(Qt::AlignCenter);
-        stack->addWidget(welcome);
         auto *central = new QWidget;
         auto *layout = new QVBoxLayout(central);
         layout->setContentsMargins(4, 0, 4, 3);
@@ -74,37 +68,10 @@ struct Window : QMainWindow {
         row->addStretch();
         layout->addLayout(row);
         layout->addWidget(stack);
+        footer = new Footer;
+        layout->addWidget(footer);
         setCentralWidget(central);
-        auto *file = menuBar()->addMenu(Leditor::tr("&File"));
-        auto add = [&](QString label, QKeySequence key, Action action) {
-            auto *item = file->addAction(label);
-            item->setShortcut(key);
-            connect(item, &QAction::triggered, this, [this, action] { invoke(action); });
-            return item;
-        };
-        add(Leditor::tr("&New file"), QKeySequence::New, Action::New);
-        add(Leditor::tr("&Open file…"), QKeySequence::Open, Action::Open);
-        closeFile = add(Leditor::tr("&Close file"), QKeySequence(QStringLiteral("Ctrl+W")), Action::Close);
-        file->addSeparator();
-        saveFile = add(Leditor::tr("&Save"), QKeySequence::Save, Action::Save);
-        saveAs = add(Leditor::tr("Save &as…"), QKeySequence(QStringLiteral("Ctrl+Shift+S")), Action::SaveAs);
-        createEditMenu();
-        auto *view = menuBar()->addMenu(Leditor::tr("&View"));
-        numbers = view->addAction(Leditor::tr("Line numbers"));
-        wrap = view->addAction(Leditor::tr("Word wrap"));
-        for (auto *item : {numbers, wrap}) {
-            item->setCheckable(true);
-            connect(item, &QAction::toggled, this, [this] {
-                for (int i = 1; i < stack->count(); ++i)
-                    static_cast<TextArea *>(stack->widget(i))->configure(numbers->isChecked(), wrap->isChecked());
-            });
-        }
-        numbers->setChecked(true);
-        auto *other = menuBar()->addMenu(Leditor::tr("&Other"));
-        connect(other->addAction(Leditor::tr("Keyboard shortcuts")), &QAction::triggered,
-                this, [this] { shortcuts(); });
-        connect(other->addAction(Leditor::tr("About")), &QAction::triggered,
-                this, [this] { about(); });
+        createMenus();
         connect(tabs, &QTabBar::currentChanged, this, [this] { activate(); });
         tabs->setContextMenuPolicy(Qt::CustomContextMenu);
         connect(tabs, &QTabBar::customContextMenuRequested, this, [this](QPoint pos) { tabMenu(pos); });
@@ -117,9 +84,9 @@ struct Window : QMainWindow {
             "QMenu {border:1px solid #505050;padding:3px;} QMenu::item {padding:5px 26px 5px 12px;}"
             "QMenu::item:disabled {color:#888;} QMenu::separator {height:1px;background:#454545;}"
             "QMenuBar::item:selected,QMenu::item:selected:enabled {background:#225e99;}"
-            "QLabel#welcome {background:#121212;color:#f3f3f3;border:1px solid #484848;}"
             "QsciScintilla#editor {border:1px solid #484848;background:#121212;}"));
-        activate();
+        restoreGeometry(prefs.value("window/geometry").toByteArray());
+        invoke(Action::New);
     }
     bool invoke(Action action) {
         if (busy) return false;
@@ -129,7 +96,7 @@ struct Window : QMainWindow {
     void activate() {
         const int i = tabs->currentIndex();
         text = static_cast<TextArea *>(tabs->tabData(i).value<QWidget *>());
-        stack->setCurrentWidget(text ? static_cast<QWidget *>(text) : welcome);
+        if (text) stack->setCurrentWidget(text);
         for (auto *item : {saveFile, saveAs, closeFile}) item->setEnabled(text != nullptr);
         tabs->setVisible(text != nullptr);
         plus->setVisible(text != nullptr);
@@ -138,7 +105,19 @@ struct Window : QMainWindow {
         setWindowTitle(text ? Leditor::tr("%1[*] - Leditor").arg(
                 text->path.isEmpty() ? text->displayName : QDir::toNativeSeparators(text->path)) : QStringLiteral("Leditor"));
         setWindowModified(text && text->isModified());
-        if (text) text->setFocus();
+        if (text) {
+            text->setFocus();
+            updateFooter();
+        }
+    }
+    void updateFooter() {
+        if (text) footer->refresh(*text, saving);
+    }
+    void showSaving(bool active) {
+        saving = active;
+        updateFooter();
+        // Writing is synchronous. Paint the status before I/O without dispatching input.
+        if (active) footer->repaint();
     }
     void updateClipboard() {
         cut->setEnabled(text != nullptr);
@@ -154,6 +133,10 @@ struct Window : QMainWindow {
         area->setObjectName("editor");
         area->configure(numbers->isChecked(), wrap->isChecked());
         area->configureIndent(spaces->isChecked(), width->value());
+        area->SendScintilla(QsciScintilla::SCI_SETZOOM, prefs.value("view/zoom", 0).toInt());
+        connect(area, &QsciScintilla::SCN_ZOOM, this, [this, area] {
+            prefs.setValue("view/zoom", static_cast<int>(area->SendScintilla(QsciScintilla::SCI_GETZOOM)));
+        });
         connectEditorMenu(area);
         stack->addWidget(area);
         int index;
@@ -171,7 +154,12 @@ struct Window : QMainWindow {
             if (tab >= 0) tabs->mark(tab, dirty);
             if (area == text) setWindowModified(dirty);
         });
-        connect(area, &QsciScintilla::SCN_UPDATEUI, this, [this](int) { updateHistory(); });
+        connect(area, &QsciScintilla::SCN_UPDATEUI, this, [this, area](int flags) {
+            if (area == text && (flags & (QsciScintilla::SC_UPDATE_CONTENT | QsciScintilla::SC_UPDATE_SELECTION))) {
+                updateHistory();
+                updateFooter();
+            }
+        });
         tabs->setCurrentIndex(index);
         activate();
         area->loadText(bytes, eol);
@@ -180,6 +168,7 @@ struct Window : QMainWindow {
     void nameDocument(const QString &path, const QString &alias = {}) {
         const int i = tabs->currentIndex();
         text->path = path;
+        text->defaultTitle = alias.isEmpty() && path.isEmpty();
         text->displayName = path.isEmpty() ? (alias.isEmpty() ? Leditor::tr("Untitled") : alias)
                                            : QFileInfo(path).fileName();
         tabs->setTabText(i, QString(text->displayName).replace("&", "&&"));
@@ -195,11 +184,13 @@ struct Window : QMainWindow {
         activate();
     }
     // Stack order matches Rust's document vector. Tab order is purely visual.
-    int activeDocument() const { return stack->currentIndex() - 1; }
-    void selectDocument(int index) { tabs->setCurrentIndex(tabs->indexOfPage(stack->widget(index + 1))); }
-    int documentIndex(TextArea *area) const { return stack->indexOf(area) - 1; }
+    int activeDocument() const { return stack->currentIndex(); }
+    void selectDocument(int index) { tabs->setCurrentIndex(tabs->indexOfPage(stack->widget(index))); }
+    int documentIndex(TextArea *area) const { return stack->indexOf(area); }
 
+    void createMenus();
     void createEditMenu();
+    void changeLanguage(const QString &code);
     void connectEditorMenu(TextArea *area);
     void tabMenu(QPoint pos);
     void onTab(TextArea *target, Action action) {
@@ -218,19 +209,100 @@ struct Window : QMainWindow {
     QByteArray selectedPath;
 protected:
     void closeEvent(QCloseEvent *event) override {
-        if (invoke(Action::Quit)) event->accept(); else event->ignore();
+        if (invoke(Action::Quit)) {
+            prefs.setValue("window/geometry", saveGeometry());
+            prefs.sync();
+            event->accept();
+        } else event->ignore();
     }
 private:
     void *state;
     Dispatch dispatch;
     bool busy = false;
     QStackedWidget *stack;
-    QLabel *welcome;
+    Language &language;
+    QSettings prefs;
+    Footer *footer;
+    bool saving = false;
     QToolButton *plus;
     QAction *undo, *redo, *cut, *copy, *paste, *wrap, *numbers, *spaces;
     QSpinBox *width;
     QAction *closeFile, *saveFile, *saveAs;
 };
+
+void Window::changeLanguage(const QString &code) {
+    if (language.code == code) return;
+    prefs.setValue("ui/language", code);
+    language.select(code);
+    // Rebuild translated menus only. Documents and their undo stacks stay in place.
+    for (auto *action : menuBar()->actions()) {
+        menuBar()->removeAction(action);
+        action->menu()->deleteLater();
+    }
+    createMenus();
+    plus->setAccessibleName(Leditor::tr("New tab"));
+    plus->setToolTip(plus->accessibleName());
+    for (int i = 0; i < tabs->count(); ++i) {
+        auto *area = static_cast<TextArea *>(tabs->tabData(i).value<QWidget *>());
+        if (area->defaultTitle) {
+            area->displayName = Leditor::tr("Untitled");
+            tabs->setTabText(i, area->displayName);
+        }
+        auto *close = tabs->tabButton(i, QTabBar::RightSide)->findChild<QToolButton *>();
+        close->setAccessibleName(Leditor::tr("Close tab"));
+        close->setToolTip(close->accessibleName());
+    }
+    activate();
+}
+
+void Window::createMenus() {
+    auto *file = menuBar()->addMenu(Leditor::tr("&File"));
+    auto add = [&](QString label, QKeySequence key, Action action) {
+        auto *item = file->addAction(label);
+        item->setShortcut(key);
+        connect(item, &QAction::triggered, this, [this, action] { invoke(action); });
+        return item;
+    };
+    add(Leditor::tr("&New file"), QKeySequence::New, Action::New);
+    add(Leditor::tr("&Open file…"), QKeySequence::Open, Action::Open);
+    closeFile = add(Leditor::tr("&Close file"), QKeySequence(QStringLiteral("Ctrl+W")), Action::Close);
+    file->addSeparator();
+    saveFile = add(Leditor::tr("&Save"), QKeySequence::Save, Action::Save);
+    saveAs = add(Leditor::tr("Save &as…"), QKeySequence(QStringLiteral("Ctrl+Shift+S")), Action::SaveAs);
+    createEditMenu();
+    auto *view = menuBar()->addMenu(Leditor::tr("&View"));
+    numbers = view->addAction(Leditor::tr("Line numbers"));
+    wrap = view->addAction(Leditor::tr("Word wrap"));
+    numbers->setCheckable(true);
+    wrap->setCheckable(true);
+    numbers->setChecked(prefs.value("view/lineNumbers", true).toBool());
+    wrap->setChecked(prefs.value("view/wordWrap", false).toBool());
+    for (auto *item : {numbers, wrap}) {
+        connect(item, &QAction::toggled, this, [this] {
+            prefs.setValue("view/lineNumbers", numbers->isChecked());
+            prefs.setValue("view/wordWrap", wrap->isChecked());
+            for (int i = 0; i < stack->count(); ++i)
+                static_cast<TextArea *>(stack->widget(i))->configure(numbers->isChecked(), wrap->isChecked());
+        });
+    }
+    auto *other = menuBar()->addMenu(Leditor::tr("&Other"));
+    auto *languages = other->addMenu(Leditor::tr("Language"));
+    auto *group = new QActionGroup(languages);
+    auto addLanguage = [&](const QString &name, const QString &code) {
+        auto *option = languages->addAction(name);
+        group->addAction(option);
+        option->setCheckable(true);
+        option->setChecked(language.code == code);
+        connect(option, &QAction::triggered, this, [this, code] { changeLanguage(code); });
+    };
+    addLanguage(QStringLiteral("English"), "en");
+    addLanguage(QStringLiteral("Português (Brasil)"), "pt_BR");
+    addLanguage(QStringLiteral("Español"), "es");
+    connect(other->addAction(Leditor::tr("Keyboard shortcuts")), &QAction::triggered,
+            this, [this] { shortcuts(); });
+    connect(other->addAction(Leditor::tr("About")), &QAction::triggered,
+            this, [this] { about(); });
+}
 
 void Window::createEditMenu() {
     auto *edit = menuBar()->addMenu(Leditor::tr("&Edit"));
@@ -253,17 +325,32 @@ void Window::createEditMenu() {
     cut = clipboardAction(Leditor::tr("Cut"), QKeySequence::Cut, &TextArea::cutText);
     copy = clipboardAction(Leditor::tr("Copy"), QKeySequence::Copy, &TextArea::copyText);
     paste = clipboardAction(Leditor::tr("Paste"), QKeySequence::Paste, &TextArea::paste);
-    connect(QApplication::clipboard(), &QClipboard::dataChanged, this, [this] { updateClipboard(); });
+    connect(QApplication::clipboard(), &QClipboard::dataChanged, edit, [this] { updateClipboard(); });
     connect(edit, &QMenu::aboutToShow, this, [this] { updateClipboard(); });
+    edit->addSeparator();
+    auto *cases = edit->addMenu(Leditor::tr("Convert case"));
+    auto addCase = [&](const QString &label, LetterCase mode) {
+        cases->addAction(label, this, [this, mode] { if (text) convertCase(*text, mode); });
+    };
+    addCase(Leditor::tr("Uppercase the first letter"), LetterCase::First);
+    addCase(Leditor::tr("Uppercase The First Letter Of Each Word"), LetterCase::EachWord);
+    addCase(Leditor::tr("UPPERCASE ALL"), LetterCase::Upper);
+    addCase(Leditor::tr("lowercase all"), LetterCase::Lower);
+    auto *above = edit->addAction(Leditor::tr("Insert line above"), this, [this] { if (text) insertAbove(*text); });
+    above->setShortcuts({QKeySequence(QStringLiteral("Shift+Return")), QKeySequence(QStringLiteral("Shift+Enter"))});
+    edit->addAction(Leditor::tr("Insert line below"), this, [this] {
+        if (text) text->SendScintilla(QsciScintilla::SCI_NEWLINE);
+    });
     edit->addSeparator();
     spaces = edit->addAction(Leditor::tr("Convert tabs to spaces"));
     spaces->setCheckable(true);
+    spaces->setChecked(prefs.value("edit/spaces", false).toBool());
     auto *field = new QWidget(edit);
     auto *fieldLayout = new QHBoxLayout(field);
     auto *label = new QLabel(Leditor::tr("Number of spaces"), field);
     width = new QSpinBox(field);
     width->setRange(1, 8);
-    width->setValue(4);
+    width->setValue(prefs.value("edit/width", 4).toInt());
     width->setAccessibleName(label->text());
     label->setBuddy(width);
     fieldLayout->addWidget(label);
@@ -272,8 +359,11 @@ void Window::createEditMenu() {
     widthAction->setDefaultWidget(field);
     edit->addAction(widthAction);
     auto applyIndent = [this] {
-        for (int i = 1; i < stack->count(); ++i)
+        prefs.setValue("edit/spaces", spaces->isChecked());
+        prefs.setValue("edit/width", width->value());
+        for (int i = 0; i < stack->count(); ++i)
             static_cast<TextArea *>(stack->widget(i))->configureIndent(spaces->isChecked(), width->value());
+        updateFooter();
     };
     connect(spaces, &QAction::toggled, this, applyIndent);
     connect(width, &QSpinBox::valueChanged, this, applyIndent);
@@ -371,23 +461,25 @@ void Window::shortcuts() {
     dialog.exec();
 }
 
-int ui_run(void *state, Dispatch dispatch, Bytes english, Bytes portuguese, Bytes version) {
+int ui_run(void *state, Dispatch dispatch, Bytes english, Bytes portuguese, Bytes spanish, Bytes version) {
     int argc = 1;
     char name[] = "leditor";
     char *argv[] = {name, nullptr};
     QApplication app(argc, argv);
     QApplication::setApplicationName("Leditor");
     QApplication::setApplicationVersion(string(version));
-    const Bytes catalog = QLocale().name() == QStringLiteral("pt_BR") ? portuguese : english;
-    QTranslator translator;
-    if (translator.load(catalog.data, static_cast<int>(catalog.len)))
-        app.installTranslator(&translator);
-    Window window(state, dispatch);
+    QApplication::setOrganizationName("Leditor");
+    Language language(english, portuguese, spanish);
+    language.select(QSettings().value("ui/language", Language::systemDefault()).toString());
+    Window window(state, dispatch, language);
     window.show();
     return app.exec();
 }
 
-bool ui_modified(Window *w) { return w->text->isModified(); }
+bool ui_needs_prompt(Window *w) {
+    return w->text->isModified() || (w->text->path.isEmpty() &&
+            (!w->text->defaultTitle || w->text->length() != 0));
+}
 
 Choice ui_confirm(Window *w) {
     QDialog dialog(w);
@@ -444,6 +536,7 @@ bool ui_write(Window *w, Bytes path, bool bom) {
         QMessageBox::warning(w, "Leditor", Leditor::tr("This file is already open in another tab."));
         return false;
     }
+    w->showSaving(true);
     QSaveFile file(string(path));
     file.setDirectWriteFallback(false);
     bool ok = file.open(QIODevice::WriteOnly);
@@ -458,7 +551,9 @@ bool ui_write(Window *w, Bytes path, bool bom) {
             ok = data && file.write(data, size) == size;
         }
     }
-    if (ok && file.commit()) return true;
+    ok = ok && file.commit();
+    w->showSaving(false);
+    if (ok) return true;
     const auto message = file.errorString();
     if (file.isOpen()) file.cancelWriting();
     QMessageBox::critical(w, "Leditor", Leditor::tr("Could not save the file.\n%1").arg(message));

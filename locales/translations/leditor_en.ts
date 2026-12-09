@@ -4,10 +4,6 @@
 <context>
     <name>Leditor</name>
     <message>
-        <source>Open or create a file</source>
-        <translation>Open or create a file</translation>
-    </message>
-    <message>
         <source>&amp;File</source>
         <translation>&amp;File</translation>
     </message>
@@ -236,6 +232,62 @@
     <message>
         <source>Close all open tabs?</source>
         <translation>Close all open tabs?</translation>
+    </message>
+    <message>
+        <source>Language</source>
+        <translation>Language</translation>
+    </message>
+    <message>
+        <source>Convert case</source>
+        <translation>Convert case</translation>
+    </message>
+    <message>
+        <source>Uppercase the first letter</source>
+        <translation>Uppercase the first letter</translation>
+    </message>
+    <message>
+        <source>Uppercase The First Letter Of Each Word</source>
+        <translation>Uppercase The First Letter Of Each Word</translation>
+    </message>
+    <message>
+        <source>UPPERCASE ALL</source>
+        <translation>UPPERCASE ALL</translation>
+    </message>
+    <message>
+        <source>lowercase all</source>
+        <translation>lowercase all</translation>
+    </message>
+    <message>
+        <source>Insert line above</source>
+        <translation>Insert line above</translation>
+    </message>
+    <message>
+        <source>Insert line below</source>
+        <translation>Insert line below</translation>
+    </message>
+    <message>
+        <source>Plain text</source>
+        <translation>Plain text</translation>
+    </message>
+    <message>
+        <source>Ln: %1 · Col: %2 · Ch: %3</source>
+        <translation>Ln: %1 · Col: %2 · Ch: %3</translation>
+    </message>
+    <message>
+        <source>Cur. Ln: %1 · Cur. Col: %2</source>
+        <translation>Cur. Ln: %1 · Cur. Col: %2</translation>
+    </message>
+    <message>
+        <source>◌ Saving…</source>
+        <translation>◌ Saving…</translation>
+    </message>
+    <message>
+        <source>⚠ There are unsaved changes</source>
+        <translation>⚠ There are unsaved changes</translation>
+    </message>
+    <message>
+        <source>Encoding: %1 · EOL: %2 · Format: %3</source>
+        <translation>Encoding: %1 · EOL: %2 · Format: %3</translation>
     </message>
 </context>
 </TS>

@@ -32,11 +32,7 @@ impl Editor {
     }
 
     fn may_leave(&mut self, view: &mut View) -> bool {
-        if self
-            .documents
-            .get(view.active())
-            .map_or(true, |d| d.path.is_some() && !view.modified())
-        {
+        if self.documents.get(view.active()).is_none() || !view.needs_prompt() {
             return true;
         }
         match view.confirm() {
@@ -121,6 +117,10 @@ impl Editor {
             }
             Action::Save | Action::SaveAs => return self.save(view, action == Action::SaveAs),
             _ => return false,
+        }
+        if self.documents.is_empty() && matches!(action, Action::Close | Action::CloseAll) {
+            view.show_document(None, &[]);
+            self.documents.push(Document::default());
         }
         true
     }

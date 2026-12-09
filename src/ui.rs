@@ -59,9 +59,10 @@ extern "C" {
         dispatch: Dispatch,
         english: Bytes,
         portuguese: Bytes,
+        spanish: Bytes,
         version: Bytes,
     ) -> i32;
-    fn ui_modified(w: *mut c_void) -> bool;
+    fn ui_needs_prompt(w: *mut c_void) -> bool;
     fn ui_confirm(w: *mut c_void) -> Choice;
     fn ui_choose(w: *mut c_void, save: bool, current: Bytes) -> Bytes;
     fn ui_write(w: *mut c_void, path: Bytes, bom: bool) -> bool;
@@ -80,8 +81,8 @@ extern "C" {
 pub struct View(*mut c_void);
 
 impl View {
-    pub fn modified(&self) -> bool {
-        unsafe { ui_modified(self.0) }
+    pub fn needs_prompt(&self) -> bool {
+        unsafe { ui_needs_prompt(self.0) }
     }
     pub fn confirm(&mut self) -> Choice {
         unsafe { ui_confirm(self.0) }
@@ -169,6 +170,9 @@ pub fn run(state: &mut Editor) -> i32 {
                 .as_slice()
                 .into(),
             include_bytes!("../locales/translations/leditor_pt_BR.qm")
+                .as_slice()
+                .into(),
+            include_bytes!("../locales/translations/leditor_es.qm")
                 .as_slice()
                 .into(),
             env!("CARGO_PKG_VERSION").into(),

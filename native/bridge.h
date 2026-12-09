@@ -11,8 +11,8 @@ enum class OpenError : int { Io, InvalidUtf8, TooLarge, NotRegular };
 using Dispatch = bool (*)(void *, Window *, Action);
 
 extern "C" {
-int ui_run(void *state, Dispatch dispatch, Bytes english, Bytes portuguese, Bytes version);
-bool ui_modified(Window *w);
+int ui_run(void *state, Dispatch dispatch, Bytes english, Bytes portuguese, Bytes spanish, Bytes version);
+bool ui_needs_prompt(Window *w);
 Choice ui_confirm(Window *w);
 Bytes ui_choose(Window *w, bool save, Bytes current);
 bool ui_write(Window *w, Bytes path, bool bom);

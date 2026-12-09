@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 #include "bridge.h"
+#include "document_stats.h"
+#include "text_commands.h"
 #include <Qsci/qsciscintilla.h>
 #include <QEvent>
 #include <QKeyEvent>
@@ -19,18 +21,15 @@ public:
         setMarginsBackgroundColor(QColor("#1a1a1a"));
         setMarginsForegroundColor(QColor("#999999"));
         connect(this, &QsciScintilla::linesChanged, this, [this] { updateMargin(); });
-        connect(this, &QsciScintillaBase::SCN_UPDATEUI, this, [this](int) { updateCurrentLine(); });
         // A resize or completed wrap layout can reveal rows without a cursor event.
         connect(this, &QsciScintillaBase::SCN_PAINTED, this, [this] { updateNumbers(); });
         setWrapMode(WrapNone);
         setFont(QFontDatabase::systemFont(QFontDatabase::FixedFont));
         setPaper(QColor("#121212"));
         setColor(QColor("#f2f2f2"));
-        setCaretForegroundColor(QColor("#202020"));
+        setCaretForegroundColor(Qt::white);
         setCaretLineVisible(true);
-        setCaretLineBackgroundColor(QColor("#c0c0c0"));
-        caretText = indicatorDefine(TextColorIndicator);
-        setIndicatorForegroundColor(QColor("#191919"), caretText);
+        setCaretLineBackgroundColor(QColor("#0b0b0b"));
         SendScintilla(SCI_SETCARETLINEVISIBLEALWAYS, 1);
         const QFont marginFont = font();
         setMarginsFont(marginFont);
@@ -50,7 +49,7 @@ public:
                 [this](int pos, int type, const char *, int, int linesAdded,
                        int, int, int, int, int) {
             if (!(type & (SC_MOD_INSERTTEXT | SC_MOD_DELETETEXT))) return;
-            styledLine = -1;
+            stats.changed(pos, linesAdded);
             const int line = SendScintilla(SCI_LINEFROMPOSITION, pos);
             if (linesAdded != 0) fullMeasure = true;
             dirtyFirst = std::min(dirtyFirst, line);
@@ -66,11 +65,14 @@ public:
         connect(&measureTimer, &QTimer::timeout, this, [this] { measure(); });
     }
 
+    DocumentStats stats{*this};
+    bool defaultTitle = true;
     QString path;
     QString displayName;
 
     void configureIndent(bool spaces, int width) {
         setIndentationsUseTabs(!spaces);
+        if (tabWidth() != width) stats.invalidate();
         setTabWidth(width);
         setIndentationWidth(width);
         fullMeasure = true;
@@ -111,7 +113,9 @@ protected:
     void keyPressEvent(QKeyEvent *event) override {
         const int key = event->key();
         const auto mods = event->modifiers();
-        if (event->matches(QKeySequence::Cut)) cutText();
+        if ((key == Qt::Key_Return || key == Qt::Key_Enter) &&
+            (mods & ~Qt::KeypadModifier) == Qt::ShiftModifier) insertAbove(*this);
+        else if (event->matches(QKeySequence::Cut)) cutText();
         else if (event->matches(QKeySequence::Copy)) copyText();
         else if (event->matches(QKeySequence::Paste)) paste();
         else if ((key == Qt::Key_Backtab || key == Qt::Key_Tab) &&
@@ -148,19 +152,6 @@ private:
     static constexpr int ActiveNumberStyle = 40;
     int firstNumber = -1, lastNumber = -1, activeNumber = -1;
     bool showNumbers = true;
-
-    int caretText = -1, styledLine = -1;
-    void updateCurrentLine() {
-        const int line = SendScintilla(SCI_LINEFROMPOSITION, SendScintilla(SCI_GETCURRENTPOS));
-        if (caretText < 0 || line == styledLine) return;
-        styledLine = line;
-        const long start = SendScintilla(SCI_POSITIONFROMLINE, line);
-        const long end = SendScintilla(SCI_GETLINEENDPOSITION, line);
-        // A native foreground indicator keeps text legible on the light caret row.
-        SendScintilla(SCI_SETINDICATORCURRENT, caretText);
-        SendScintilla(SCI_INDICATORCLEARRANGE, 0UL, SendScintilla(SCI_GETLENGTH));
-        SendScintilla(SCI_INDICATORFILLRANGE, start, end - start);
-    }
 
     void updateNumbers() {
         if (!showNumbers) return;

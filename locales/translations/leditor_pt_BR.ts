@@ -4,10 +4,6 @@
 <context>
     <name>Leditor</name>
     <message>
-        <source>Open or create a file</source>
-        <translation>Abra ou crie um arquivo</translation>
-    </message>
-    <message>
         <source>New tab</source>
         <translation>Nova aba</translation>
     </message>
@@ -236,6 +232,62 @@
     <message>
         <source>This file exceeds the editor's size limit.</source>
         <translation>Este arquivo excede o limite de tamanho do editor.</translation>
+    </message>
+    <message>
+        <source>Language</source>
+        <translation>Idioma</translation>
+    </message>
+    <message>
+        <source>Convert case</source>
+        <translation>Converter maiúsculas e minúsculas</translation>
+    </message>
+    <message>
+        <source>Uppercase the first letter</source>
+        <translation>Primeira letra em maiúscula</translation>
+    </message>
+    <message>
+        <source>Uppercase The First Letter Of Each Word</source>
+        <translation>Primeira Letra De Cada Palavra Em Maiúscula</translation>
+    </message>
+    <message>
+        <source>UPPERCASE ALL</source>
+        <translation>TUDO EM MAIÚSCULAS</translation>
+    </message>
+    <message>
+        <source>lowercase all</source>
+        <translation>tudo em minúsculas</translation>
+    </message>
+    <message>
+        <source>Insert line above</source>
+        <translation>Inserir linha acima</translation>
+    </message>
+    <message>
+        <source>Insert line below</source>
+        <translation>Inserir linha abaixo</translation>
+    </message>
+    <message>
+        <source>Plain text</source>
+        <translation>Texto simples</translation>
+    </message>
+    <message>
+        <source>Ln: %1 · Col: %2 · Ch: %3</source>
+        <translation>Lin: %1 · Col: %2 · Car: %3</translation>
+    </message>
+    <message>
+        <source>Cur. Ln: %1 · Cur. Col: %2</source>
+        <translation>Lin. cursor: %1 · Col. cursor: %2</translation>
+    </message>
+    <message>
+        <source>◌ Saving…</source>
+        <translation>◌ Salvando…</translation>
+    </message>
+    <message>
+        <source>⚠ There are unsaved changes</source>
+        <translation>⚠ Há alterações não salvas</translation>
+    </message>
+    <message>
+        <source>Encoding: %1 · EOL: %2 · Format: %3</source>
+        <translation>Codificação: %1 · EOL: %2 · Formato: %3</translation>
     </message>
 </context>
 </TS>

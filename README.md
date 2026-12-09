@@ -1,6 +1,6 @@
-# Leditor 0.3.0
+# Leditor 0.4.0-alpha
 
-Editor de texto UTF-8 para Linux e Windows. O editor usa Qt 6 Widgets e QScintilla 2 e funciona offline. Cada aba mantém seu documento, cursor e histórico de edição. Os menus do aplicativo usam português brasileiro quando o idioma regional do sistema é pt_BR e inglês nas demais configurações.
+Editor de texto UTF-8 para Linux e Windows. O editor usa Qt 6 Widgets e QScintilla 2 e funciona offline. Cada aba mantém seu documento, cursor e histórico de edição. A interface está disponível em inglês, português brasileiro e espanhol. O editor abre com uma aba vazia pronta para digitar.
 
 ## Compilar e executar
 
@@ -43,17 +43,17 @@ O build usa `qmake6 -query` para localizar os cabeçalhos e as bibliotecas. Em u
 
 ## Usar o editor
 
-A tela inicial exibe **Open or create a file**. O menu **File** reúne as cinco ações de arquivo.
+O aplicativo começa com uma aba **Sem título** (Untitled / Sin título). O menu **Arquivo** reúne as cinco ações abaixo.
 
 | Ação | Comportamento |
 | --- | --- |
 | New file | Abre um documento vazio chamado Untitled. Ele permanece em memória até o primeiro salvamento. |
 | Open file… | Abre o seletor de arquivos do Qt com integração nativa quando disponível. Valida o UTF-8 e abre uma aba. Reabrir o mesmo arquivo seleciona a aba existente. |
-| Close file | Fecha a aba ativa. Ao fechar a última, volta à tela inicial. |
+| Close file | Fecha a aba ativa. Ao fechar a última aba, abre um novo documento vazio. |
 | Save | Grava no caminho atual. No primeiro salvamento, abre Save as. |
 | Save as… | Permite escolher nome e pasta. Após a gravação, o documento passa a usar esse caminho. |
 
-Ao fechar uma aba alterada, uma aba Untitled ainda sem caminho, ou sair do aplicativo, **Save** grava antes de continuar, **Don't save** descarta as alterações e **Cancel** mantém a edição. Cancelar o seletor de salvamento ou encontrar um erro de escrita também mantém o documento aberto.
+Ao fechar um documento com alterações, um documento sem caminho que recebeu um nome ou ao sair com esses documentos abertos, **Save** grava antes de continuar, **Don't save** descarta as alterações e **Cancel** mantém a edição. Cancelar o seletor de salvamento ou encontrar um erro de escrita também mantém o documento aberto. Uma aba vazia, sem alterações e com o título padrão fecha diretamente.
 
 A seleção, a área de transferência, a edição e o histórico de desfazer/refazer são do QScintilla. O botão **+** abre outra aba Untitled. O **×** aparece ao passar o mouse sobre a aba. Um ponto amarelo indica alterações desde o último salvamento. **Save as** avisa quando o destino pertence a outra aba aberta.
 
@@ -61,7 +61,7 @@ A seleção, a área de transferência, a edição e o histórico de desfazer/re
 
 Arraste uma aba horizontalmente para mudar sua posição. Durante o arraste, a aba acompanha o ponteiro e as vizinhas abrem espaço para ela. O editor preserva a aba ativa, a seleção e o histórico de cada documento.
 
-O clique direito em uma aba oferece **Fechar**, **Fechar todas**, **Salvar**, **Salvar como**, **Duplicar** e **Renomear**. Cada ação individual opera sobre a aba clicada. **Fechar todas** pede confirmação e verifica os documentos antes de remover a primeira aba. Se cancelar um dos prompts, as abas continuam abertas. Arquivos já salvos durante a operação continuam salvos.
+O clique direito em uma aba oferece **Fechar**, **Fechar todas**, **Salvar**, **Salvar como**, **Duplicar** e **Renomear**. Cada ação individual opera sobre a aba clicada. **Fechar todas** pede confirmação e verifica os documentos antes de remover a primeira aba. Se cancelar um dos prompts, as abas continuam abertas. Arquivos já salvos durante a operação continuam salvos. Ao concluir, o editor deixa uma única aba nova aberta.
 
 **Duplicar** abre uma aba sem caminho com o conteúdo atual, inclusive alterações pendentes. **Salvar como** em outro caminho mantém o arquivo anterior no disco e associa a aba à cópia. **Renomear** altera o nome do arquivo na mesma pasta e preserva as edições pendentes. Em um documento sem caminho, altera o título da aba e sugere esse nome no primeiro salvamento.
 
@@ -72,14 +72,41 @@ O clique direito em uma aba oferece **Fechar**, **Fechar todas**, **Salvar**, **
 | Ctrl+X / Ctrl+C | Recorta ou copia a seleção. Sem seleção, usa a linha lógica inteira, inclusive sua quebra quando presente. |
 | Ctrl+V | Cola no cursor ou sobre a seleção. |
 | Tab | Insere uma tabulação literal por padrão. Com **Editar → Converter tabulações em espaços**, insere a quantidade configurada. Em seleções de várias linhas, indenta o bloco. |
+| Enter / Editar → Inserir linha abaixo | Insere a quebra de linha no cursor. No meio de uma linha, o trecho à direita passa para a seguinte. |
+| Shift+Enter / Editar → Inserir linha acima | Abre uma linha vazia acima da linha do cursor e move o cursor para ela. O comando mantém o conteúdo da linha original. |
 | Shift+Tab | Remove até um nível de indentação inicial da linha atual ou das linhas selecionadas. Aceita espaços, tabulações e prefixos mistos. |
 | Ctrl+Z / Ctrl+Y | Desfaz ou refaz uma edição, inclusive a alteração de indentação de um bloco inteiro. |
 
 **Editar → Número de espaços** aceita de 1 a 8 e começa em 4. Esse valor também define a largura visual das tabulações literais. As opções se aplicam às abas atuais e às abertas durante a sessão. Recortar, Copiar e Colar têm o mesmo comportamento pelo teclado, pelo menu Editar e pelo menu de contexto da edição.
 
-A linha do cursor tem fundo cinza e número amarelo quando a numeração está visível. **View** controla a numeração de linhas (inicialmente ligada) e o word wrap (inicialmente desligado) em todas as abas, inclusive as novas. A quebra visual acompanha a largura da janela. Somente as quebras presentes no documento afetam a numeração e o arquivo salvo.
+A linha do cursor tem fundo cinza ligeiramente mais escuro que a área de edição, texto claro e número amarelo quando a numeração está visível. **View** controla a numeração de linhas (inicialmente ligada) e o word wrap (inicialmente desligado) em todas as abas, inclusive as novas. A quebra visual acompanha a largura da janela. Somente as quebras presentes no documento afetam a numeração e o arquivo salvo.
 
 Em **Other**, **Keyboard shortcuts** lista as teclas atribuídas pelos menus e pelo QScintilla. **About** informa a versão e a data de lançamento. O campo GitHub está reservado.
+
+### Converter maiúsculas e minúsculas
+
+Em **Editar → Converter maiúsculas e minúsculas**, escolha a primeira letra, a primeira letra de cada palavra, o trecho inteiro em maiúsculas ou o trecho inteiro em minúsculas. As duas primeiras opções preservam o restante das letras. A conversão aceita acentos e letras cuja transformação muda o comprimento, como ß → SS.
+
+O comando atua sobre a seleção. Sem seleção, usa a palavra sob o cursor, inclusive quando o cursor está imediatamente antes da primeira letra ou depois da última. Um cursor isolado entre espaços deixa o texto intacto. Cada conversão pode ser desfeita em uma operação.
+
+### Rodapé
+
+| Campo | Como é calculado |
+| --- | --- |
+| Lin / Ln | Quantidade de linhas lógicas do documento. Uma linha vazia após a última quebra também conta. Com seleção, conta as linhas atingidas pelo trecho. Uma seleção que termina no início da próxima linha exclui essa linha. |
+| Col | Largura em colunas da linha mais longa. Com seleção, usa a maior largura entre os trechos selecionados de cada linha. A largura configurada das tabulações entra no cálculo. |
+| Car / Ch | Quantidade de pontos de código Unicode. Um emoji simples conta como um caractere. LF conta como um, CRLF como dois. O BOM é preservado no arquivo e fica fora da contagem do texto. |
+| Linha e coluna do cursor | Posição no documento, começando em 1. A quebra visual de linha mantém a numeração lógica. |
+| Status | Um aviso amarelo indica alterações pendentes. Durante a escrita aparece o símbolo de salvamento. O campo fica vazio quando o documento está em dia. |
+| Codificação, EOL e formato | O editor trabalha em UTF-8. EOL mostra a convenção para novas quebras (LF, CRLF ou CR para arquivos antigos). O formato é identificado pela extensão do nome, por exemplo Markdown (.md), C (.c) ou Rust (.rs). |
+
+Com uma seleção ativa, somente os três primeiros contadores ficam em azul-claro. A posição do cursor continua identificando a extremidade ativa da seleção.
+
+### Idioma e preferências
+
+**Outros → Idioma** alterna imediatamente entre English, Português (Brasil) e Español. Os arquivos abertos mantêm conteúdo, seleção e histórico. Na primeira execução, o editor acompanha o idioma da interface do sistema quando há uma tradução correspondente e usa inglês nos demais casos.
+
+O Leditor salva as preferências por usuário usando o QSettings do Qt. Idioma, quebra automática, numeração de linhas, conversão de tabulações, largura da indentação, zoom usado para novas abas e geometria da janela são restaurados na próxima execução. No Linux, a configuração normalmente fica em `~/.config/Leditor/Leditor.conf` (ou sob `XDG_CONFIG_HOME`). No Windows, o Qt usa o registro do usuário em `HKEY_CURRENT_USER\Software\Leditor\Leditor`.
 
 ## Arquivos e gravação
 
@@ -99,7 +126,9 @@ Em **Other**, **Keyboard shortcuts** lista as teclas atribuídas pelos menus e p
 | `native/window.cpp` | Widgets do Qt, diálogos, sinais e gravação com QSaveFile. |
 | `native/tab_bar.h` | Abas, indicador de alteração e botão de fechamento. |
 | `native/text_area.h` | Configuração do QScintilla e cálculo da extensão de rolagem com as medidas do motor. |
-| `locales/translations/` | Catálogo Qt Linguist em inglês e português brasileiro, em formatos TS e QM. |
+| `native/document_stats.h` e `native/footer.h` | Contadores por linha, seleções e apresentação do rodapé. |
+| `native/text_commands.h` | Conversão de caixa e inserção de linha acima com suporte a desfazer. |
+| `native/language.h` e `locales/translations/` | Seleção de idioma e catálogos Qt Linguist em inglês, português brasileiro e espanhol (TS e QM). |
 | `build.rs` | Compilação e vinculação da ponte nativa pelo Cargo. |
 
 ## Tradução
@@ -107,15 +136,16 @@ Em **Other**, **Keyboard shortcuts** lista as teclas atribuídas pelos menus e p
 As mensagens do aplicativo usam o contexto Qt `Leditor`. Os catálogos compilados estão incluídos no ZIP e são embutidos no executável. Para atualizar os textos, use as ferramentas **lupdate** e **lrelease** do Qt Linguist:
 
 ```sh
-for lang in en pt_BR; do
-    lupdate native/window.cpp -locations none -no-obsolete -source-language en -target-language "$lang" -ts "locales/translations/leditor_$lang.ts"
+for lang in en pt_BR es; do
+    lupdate native/window.cpp native/footer.h -locations none -no-obsolete -source-language en -target-language "$lang" -ts "locales/translations/leditor_$lang.ts"
 done
 # Após revisar as traduções no Qt Linguist:
 lrelease locales/translations/leditor_en.ts
 lrelease locales/translations/leditor_pt_BR.ts
+lrelease locales/translations/leditor_es.ts
 ```
 
-Os diálogos fornecidos pelo sistema operacional podem seguir o idioma e a aparência do desktop.
+Os textos do próprio Qt e do QScintilla usam os catálogos dessas bibliotecas quando instalados. Os diálogos nativos de arquivo podem seguir o idioma e a aparência do sistema operacional.
 
 ## Verificação
 
@@ -125,7 +155,12 @@ cargo fmt --check
 cargo clippy --all-targets -- -D warnings
 ```
 
-Os testes Rust cobrem UTF-8 inválido, preservação de bytes/BOM e seleção da quebra de linha.
+Os testes Rust cobrem UTF-8 inválido, preservação de bytes/BOM e seleção da quebra de linha. No Linux, o teste nativo abaixo também verifica as contagens, a seleção, as conversões Unicode e a inserção de linha com CRLF. Ele usa as mesmas bibliotecas da aplicação.
+
+```sh
+c++ -std=c++17 -fPIC tests/editor_checks.cpp -o /tmp/leditor-editor-checks $(pkg-config --cflags --libs Qt6Widgets) -lqscintilla2_qt6
+QT_QPA_PLATFORM=offscreen /tmp/leditor-editor-checks
+```
 
 ## Licença
 

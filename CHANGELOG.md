@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.4.0-alpha — 2026-12-05
+
+- Removida a tela de boas-vindas. A inicialização, o fechamento da última aba e a conclusão de Fechar todas deixam uma aba vazia pronta para edição. Cancelar um fechamento mantém as alterações.
+- Rodapé com estatísticas do documento ou da seleção, posição do cursor, estado de gravação, UTF-8, convenção de fim de linha e formato identificado pela extensão. Totais selecionados aparecem em azul-claro.
+- Menu Outros → Idioma com troca imediata entre inglês, português brasileiro e espanhol. Adicionado o catálogo espanhol e ampliados os catálogos existentes.
+- Persistência por usuário das opções de exibição e indentação, idioma, zoom e geometria da janela.
+- Quatro operações de conversão de caixa no menu Editar, aplicadas à seleção ou à palavra adjacente ao cursor. Suporte a Unicode e desfazer.
+- Inserção de linha acima com Shift+Enter e inserção de linha abaixo com o comportamento de Enter. Lista de atalhos atualizada.
+- Linha do cursor em cinza discreto, ligeiramente mais escuro que o fundo, com texto claro e numeração amarela.
+- Testes nativos de regressão para contagens, seleção, conversão e inserção de linha.
+
 ## 0.3.0 — 2026-12-05
 
 - Recortar e copiar operam sobre a linha inteira quando não há seleção. O menu Editar, os atalhos e o menu de contexto da área de texto compartilham o comportamento de recortar, copiar e colar.

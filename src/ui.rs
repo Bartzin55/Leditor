@@ -33,6 +33,9 @@ pub enum Action {
     Save,
     SaveAs,
     Quit,
+    Duplicate,
+    Rename,
+    CloseAll,
 }
 #[repr(i32)]
 #[allow(dead_code)]
@@ -51,13 +54,22 @@ enum ErrorKind {
 
 type Dispatch = extern "C" fn(*mut c_void, *mut c_void, Action) -> bool;
 extern "C" {
-    fn ui_run(state: *mut c_void, dispatch: Dispatch, catalog: Bytes) -> i32;
+    fn ui_run(
+        state: *mut c_void,
+        dispatch: Dispatch,
+        english: Bytes,
+        portuguese: Bytes,
+        version: Bytes,
+    ) -> i32;
     fn ui_modified(w: *mut c_void) -> bool;
     fn ui_confirm(w: *mut c_void) -> Choice;
     fn ui_choose(w: *mut c_void, save: bool, current: Bytes) -> Bytes;
     fn ui_write(w: *mut c_void, path: Bytes, bom: bool) -> bool;
     fn ui_saved(w: *mut c_void, path: Bytes);
     fn ui_show_document(w: *mut c_void, path: Bytes, text: Bytes, eol: i32);
+    fn ui_duplicate(w: *mut c_void);
+    fn ui_rename(w: *mut c_void) -> Bytes;
+    fn ui_confirm_close_all(w: *mut c_void) -> bool;
     fn ui_close(w: *mut c_void);
     fn ui_active(w: *mut c_void) -> i32;
     fn ui_select(w: *mut c_void, index: i32);
@@ -76,6 +88,9 @@ impl View {
     }
     fn choose(&mut self, save: bool, current: &str) -> Option<String> {
         let path = unsafe { ui_choose(self.0, save, current.into()) };
+        Self::owned_path(path)
+    }
+    fn owned_path(path: Bytes) -> Option<String> {
         if path.len == 0 {
             return None;
         }
@@ -118,6 +133,15 @@ impl View {
     pub fn find(&self, path: &str) -> Option<usize> {
         usize::try_from(unsafe { ui_find(self.0, path.into()) }).ok()
     }
+    pub fn duplicate(&mut self) {
+        unsafe { ui_duplicate(self.0) }
+    }
+    pub fn rename(&mut self) -> Option<String> {
+        Self::owned_path(unsafe { ui_rename(self.0) })
+    }
+    pub fn confirm_close_all(&mut self) -> bool {
+        unsafe { ui_confirm_close_all(self.0) }
+    }
     pub fn close_tab(&mut self) {
         unsafe { ui_close(self.0) }
     }
@@ -135,7 +159,7 @@ impl View {
 pub fn run(state: &mut Editor) -> i32 {
     extern "C" fn dispatch(state: *mut c_void, window: *mut c_void, action: Action) -> bool {
         // ui_run keeps the window alive and blocks re-entry into this callback.
-        unsafe { (&mut *state.cast::<Editor>()).handle(&mut View(window), action) }
+        unsafe { (*state.cast::<Editor>()).handle(&mut View(window), action) }
     }
     unsafe {
         ui_run(
@@ -144,6 +168,10 @@ pub fn run(state: &mut Editor) -> i32 {
             include_bytes!("../locales/translations/leditor_en.qm")
                 .as_slice()
                 .into(),
+            include_bytes!("../locales/translations/leditor_pt_BR.qm")
+                .as_slice()
+                .into(),
+            env!("CARGO_PKG_VERSION").into(),
         )
     }
 }

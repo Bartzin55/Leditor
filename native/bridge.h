@@ -5,19 +5,22 @@
 
 struct Window;
 struct Bytes { const std::uint8_t *data; std::size_t len; };
-enum class Action : int { New, Open, Close, Save, SaveAs, Quit };
+enum class Action : int { New, Open, Close, Save, SaveAs, Quit, Duplicate, Rename, CloseAll };
 enum class Choice : int { Cancel, Save, Discard };
 enum class OpenError : int { Io, InvalidUtf8, TooLarge, NotRegular };
 using Dispatch = bool (*)(void *, Window *, Action);
 
 extern "C" {
-int ui_run(void *state, Dispatch dispatch, Bytes catalog);
+int ui_run(void *state, Dispatch dispatch, Bytes english, Bytes portuguese, Bytes version);
 bool ui_modified(Window *w);
 Choice ui_confirm(Window *w);
 Bytes ui_choose(Window *w, bool save, Bytes current);
 bool ui_write(Window *w, Bytes path, bool bom);
 void ui_saved(Window *w, Bytes path);
 void ui_show_document(Window *w, Bytes path, Bytes text, int eol);
+void ui_duplicate(Window *w);
+Bytes ui_rename(Window *w);
+bool ui_confirm_close_all(Window *w);
 void ui_close(Window *w);
 int ui_active(Window *w);
 void ui_select(Window *w, int index);

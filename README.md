@@ -1,6 +1,6 @@
-# Leditor 0.2.0-alpha
+# Leditor 0.3.0
 
-Editor de texto UTF-8 para Linux e Windows. O editor usa Qt 6 Widgets e QScintilla 2 e funciona offline. Cada aba mantém seu documento, cursor e histórico de edição. A interface está em inglês.
+Editor de texto UTF-8 para Linux e Windows. O editor usa Qt 6 Widgets e QScintilla 2 e funciona offline. Cada aba mantém seu documento, cursor e histórico de edição. Os menus do aplicativo usam português brasileiro quando o idioma regional do sistema é pt_BR e inglês nas demais configurações.
 
 ## Compilar e executar
 
@@ -57,7 +57,27 @@ Ao fechar uma aba alterada, uma aba Untitled ainda sem caminho, ou sair do aplic
 
 A seleção, a área de transferência, a edição e o histórico de desfazer/refazer são do QScintilla. O botão **+** abre outra aba Untitled. O **×** aparece ao passar o mouse sobre a aba. Um ponto amarelo indica alterações desde o último salvamento. **Save as** avisa quando o destino pertence a outra aba aberta.
 
-**Edit** desfaz (Ctrl+Z) e refaz (Ctrl+Y) na aba ativa. **View** controla a numeração de linhas (inicialmente ligada) e o word wrap (inicialmente desligado) em todas as abas, inclusive as novas. A quebra visual acompanha a largura da janela. Somente as quebras presentes no documento afetam a numeração e o arquivo salvo.
+### Abas e menus de contexto
+
+Arraste uma aba horizontalmente para mudar sua posição. Durante o arraste, a aba acompanha o ponteiro e as vizinhas abrem espaço para ela. O editor preserva a aba ativa, a seleção e o histórico de cada documento.
+
+O clique direito em uma aba oferece **Fechar**, **Fechar todas**, **Salvar**, **Salvar como**, **Duplicar** e **Renomear**. Cada ação individual opera sobre a aba clicada. **Fechar todas** pede confirmação e verifica os documentos antes de remover a primeira aba. Se cancelar um dos prompts, as abas continuam abertas. Arquivos já salvos durante a operação continuam salvos.
+
+**Duplicar** abre uma aba sem caminho com o conteúdo atual, inclusive alterações pendentes. **Salvar como** em outro caminho mantém o arquivo anterior no disco e associa a aba à cópia. **Renomear** altera o nome do arquivo na mesma pasta e preserva as edições pendentes. Em um documento sem caminho, altera o título da aba e sugere esse nome no primeiro salvamento.
+
+### Área de edição
+
+| Comando | Comportamento |
+| --- | --- |
+| Ctrl+X / Ctrl+C | Recorta ou copia a seleção. Sem seleção, usa a linha lógica inteira, inclusive sua quebra quando presente. |
+| Ctrl+V | Cola no cursor ou sobre a seleção. |
+| Tab | Insere uma tabulação literal por padrão. Com **Editar → Converter tabulações em espaços**, insere a quantidade configurada. Em seleções de várias linhas, indenta o bloco. |
+| Shift+Tab | Remove até um nível de indentação inicial da linha atual ou das linhas selecionadas. Aceita espaços, tabulações e prefixos mistos. |
+| Ctrl+Z / Ctrl+Y | Desfaz ou refaz uma edição, inclusive a alteração de indentação de um bloco inteiro. |
+
+**Editar → Número de espaços** aceita de 1 a 8 e começa em 4. Esse valor também define a largura visual das tabulações literais. As opções se aplicam às abas atuais e às abertas durante a sessão. Recortar, Copiar e Colar têm o mesmo comportamento pelo teclado, pelo menu Editar e pelo menu de contexto da edição.
+
+A linha do cursor tem fundo cinza e número amarelo quando a numeração está visível. **View** controla a numeração de linhas (inicialmente ligada) e o word wrap (inicialmente desligado) em todas as abas, inclusive as novas. A quebra visual acompanha a largura da janela. Somente as quebras presentes no documento afetam a numeração e o arquivo salvo.
 
 Em **Other**, **Keyboard shortcuts** lista as teclas atribuídas pelos menus e pelo QScintilla. **About** informa a versão e a data de lançamento. O campo GitHub está reservado.
 
@@ -79,17 +99,20 @@ Em **Other**, **Keyboard shortcuts** lista as teclas atribuídas pelos menus e p
 | `native/window.cpp` | Widgets do Qt, diálogos, sinais e gravação com QSaveFile. |
 | `native/tab_bar.h` | Abas, indicador de alteração e botão de fechamento. |
 | `native/text_area.h` | Configuração do QScintilla e cálculo da extensão de rolagem com as medidas do motor. |
-| `locales/translations/` | Catálogo Qt Linguist em inglês, em formatos TS e QM. |
+| `locales/translations/` | Catálogo Qt Linguist em inglês e português brasileiro, em formatos TS e QM. |
 | `build.rs` | Compilação e vinculação da ponte nativa pelo Cargo. |
 
 ## Tradução
 
-As mensagens do aplicativo usam o contexto Qt `Leditor`. O catálogo inglês compilado está incluído no ZIP e é embutido no executável. Para atualizar os textos, use as ferramentas **lupdate** e **lrelease** do Qt Linguist:
+As mensagens do aplicativo usam o contexto Qt `Leditor`. Os catálogos compilados estão incluídos no ZIP e são embutidos no executável. Para atualizar os textos, use as ferramentas **lupdate** e **lrelease** do Qt Linguist:
 
 ```sh
-lupdate native/window.cpp -locations none -no-obsolete -source-language en -target-language en -ts locales/translations/leditor_en.ts
-# Revise as entradas no Qt Linguist antes de compilar o catálogo.
-lrelease locales/translations/leditor_en.ts -qm locales/translations/leditor_en.qm
+for lang in en pt_BR; do
+    lupdate native/window.cpp -locations none -no-obsolete -source-language en -target-language "$lang" -ts "locales/translations/leditor_$lang.ts"
+done
+# Após revisar as traduções no Qt Linguist:
+lrelease locales/translations/leditor_en.ts
+lrelease locales/translations/leditor_pt_BR.ts
 ```
 
 Os diálogos fornecidos pelo sistema operacional podem seguir o idioma e a aparência do desktop.

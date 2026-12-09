@@ -76,12 +76,46 @@ impl Editor {
                 self.documents.remove(index);
                 view.close_tab();
             }
-            Action::Quit => {
+            Action::Duplicate => {
+                let Some(source) = self.documents.get(view.active()) else {
+                    return false;
+                };
+                let duplicate = Document {
+                    path: None,
+                    bom: source.bom,
+                };
+                view.duplicate();
+                self.documents.push(duplicate);
+            }
+            Action::Rename => {
+                let Some(doc) = self.documents.get_mut(view.active()) else {
+                    return false;
+                };
+                // The native dialog applies the rename only after checking the destination.
+                let Some(name) = view.rename() else {
+                    return false;
+                };
+                if doc.path.is_some() {
+                    doc.path = Some(name);
+                }
+            }
+            Action::CloseAll | Action::Quit => {
+                if action == Action::CloseAll && !view.confirm_close_all() {
+                    return false;
+                }
+                let previous = view.active();
                 // Preflight every tab before removing any. Cancel keeps all buffers.
                 for index in 0..self.documents.len() {
                     view.select(index);
                     if !self.may_leave(view) {
+                        view.select(previous);
                         return false;
+                    }
+                }
+                if action == Action::CloseAll {
+                    while self.documents.pop().is_some() {
+                        view.select(self.documents.len());
+                        view.close_tab();
                     }
                 }
             }

@@ -1,0 +1,12 @@
+# Cargo build artifacts
+/target/
+
+# Editor swap and backup files
+*.swp
+*.swo
+*~
+
+# Operating system metadata
+.DS_Store
+Thumbs.db
+Desktop.ini

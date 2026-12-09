@@ -60,6 +60,12 @@ class Footer : public QWidget {
     }
     QLabel *label(const char *id) {
         auto *out = new QLabel(this);
+        QFont footerFont = font();
+        if (footerFont.pointSizeF() > 0)
+            footerFont.setPointSizeF(footerFont.pointSizeF() * 0.9);
+        else if (footerFont.pixelSize() > 0)
+            footerFont.setPixelSize(qMax(1, qRound(footerFont.pixelSize() * 0.9)));
+        out->setFont(footerFont);
         out->setObjectName(id);
         out->setTextFormat(Qt::PlainText);
         return out;

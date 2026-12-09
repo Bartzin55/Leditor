@@ -29,7 +29,7 @@ public:
         setColor(QColor("#f2f2f2"));
         setCaretForegroundColor(Qt::white);
         setCaretLineVisible(true);
-        setCaretLineBackgroundColor(QColor("#0b0b0b"));
+        setCaretLineBackgroundColor(QColor("#292929"));
         SendScintilla(SCI_SETCARETLINEVISIBLEALWAYS, 1);
         const QFont marginFont = font();
         setMarginsFont(marginFont);

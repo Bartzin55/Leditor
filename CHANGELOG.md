@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.1 — 2026-12-05
+
+- Linha atual em cinza mais claro que o fundo da área de edição, com texto claro.
+- Fonte do rodapé reduzida em cerca de 10% em relação ao tamanho da interface.
+- Rótulos de linha e coluna atuais corrigidos nos catálogos em português brasileiro e espanhol.
+
 ## 0.4.0-alpha — 2026-12-05
 
 - Removida a tela de boas-vindas. A inicialização, o fechamento da última aba e a conclusão de Fechar todas deixam uma aba vazia pronta para edição. Cancelar um fechamento mantém as alterações.

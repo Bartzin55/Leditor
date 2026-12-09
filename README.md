@@ -1,4 +1,4 @@
-# Leditor 0.4.0-alpha
+# Leditor 0.4.1
 
 Editor de texto UTF-8 para Linux e Windows. O editor usa Qt 6 Widgets e QScintilla 2 e funciona offline. Cada aba mantém seu documento, cursor e histórico de edição. A interface está disponível em inglês, português brasileiro e espanhol. O editor abre com uma aba vazia pronta para digitar.
 
@@ -79,7 +79,7 @@ O clique direito em uma aba oferece **Fechar**, **Fechar todas**, **Salvar**, **
 
 **Editar → Número de espaços** aceita de 1 a 8 e começa em 4. Esse valor também define a largura visual das tabulações literais. As opções se aplicam às abas atuais e às abertas durante a sessão. Recortar, Copiar e Colar têm o mesmo comportamento pelo teclado, pelo menu Editar e pelo menu de contexto da edição.
 
-A linha do cursor tem fundo cinza ligeiramente mais escuro que a área de edição, texto claro e número amarelo quando a numeração está visível. **View** controla a numeração de linhas (inicialmente ligada) e o word wrap (inicialmente desligado) em todas as abas, inclusive as novas. A quebra visual acompanha a largura da janela. Somente as quebras presentes no documento afetam a numeração e o arquivo salvo.
+A linha do cursor tem fundo cinza ligeiramente mais claro que a área de edição, texto claro e número amarelo quando a numeração está visível. **View** controla a numeração de linhas (inicialmente ligada) e o word wrap (inicialmente desligado) em todas as abas, inclusive as novas. A quebra visual acompanha a largura da janela. Somente as quebras presentes no documento afetam a numeração e o arquivo salvo.
 
 Em **Other**, **Keyboard shortcuts** lista as teclas atribuídas pelos menus e pelo QScintilla. **About** informa a versão e a data de lançamento. O campo GitHub está reservado.
 
@@ -96,7 +96,7 @@ O comando atua sobre a seleção. Sem seleção, usa a palavra sob o cursor, inc
 | Lin / Ln | Quantidade de linhas lógicas do documento. Uma linha vazia após a última quebra também conta. Com seleção, conta as linhas atingidas pelo trecho. Uma seleção que termina no início da próxima linha exclui essa linha. |
 | Col | Largura em colunas da linha mais longa. Com seleção, usa a maior largura entre os trechos selecionados de cada linha. A largura configurada das tabulações entra no cálculo. |
 | Car / Ch | Quantidade de pontos de código Unicode. Um emoji simples conta como um caractere. LF conta como um, CRLF como dois. O BOM é preservado no arquivo e fica fora da contagem do texto. |
-| Linha e coluna do cursor | Posição no documento, começando em 1. A quebra visual de linha mantém a numeração lógica. |
+| Linha atual / Coluna atual | Posição no documento, começando em 1. A quebra visual de linha mantém a numeração lógica. |
 | Status | Um aviso amarelo indica alterações pendentes. Durante a escrita aparece o símbolo de salvamento. O campo fica vazio quando o documento está em dia. |
 | Codificação, EOL e formato | O editor trabalha em UTF-8. EOL mostra a convenção para novas quebras (LF, CRLF ou CR para arquivos antigos). O formato é identificado pela extensão do nome, por exemplo Markdown (.md), C (.c) ou Rust (.rs). |
 

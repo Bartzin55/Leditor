@@ -275,7 +275,7 @@
     </message>
     <message>
         <source>Cur. Ln: %1 · Cur. Col: %2</source>
-        <translation>Lín. cursor: %1 · Col. cursor: %2</translation>
+        <translation>Línea actual: %1 · Columna actual: %2</translation>
     </message>
     <message>
         <source>◌ Saving…</source>

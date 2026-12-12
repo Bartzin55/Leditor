@@ -47,7 +47,7 @@ extern "C" {
     ) -> i32;
     fn ui_count(w: *mut c_void) -> i32;
     fn ui_path(w: *mut c_void) -> Bytes;
-    fn ui_unsupported(w: *mut c_void, path: Bytes);
+    fn ui_binary(w: *mut c_void, path: Bytes);
     fn ui_needs_prompt(w: *mut c_void) -> bool;
     fn ui_confirm(w: *mut c_void) -> Choice;
     fn ui_choose(w: *mut c_void, save: bool, current: Bytes) -> Bytes;
@@ -77,8 +77,8 @@ impl View {
     pub fn path(&self) -> Option<String> {
         Self::owned_path(unsafe { ui_path(self.0) })
     }
-    pub fn unsupported(&mut self, path: &str) {
-        unsafe { ui_unsupported(self.0, path.into()) }
+    pub fn show_binary(&mut self, path: &str) {
+        unsafe { ui_binary(self.0, path.into()) }
     }
     pub fn needs_prompt(&self) -> bool {
         unsafe { ui_needs_prompt(self.0) }

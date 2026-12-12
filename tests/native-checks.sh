@@ -10,8 +10,8 @@ export QT_QPA_PLATFORM="${QT_QPA_PLATFORM:-offscreen}"
 # The native harness links the application's real Rust engine.
 rustc --edition=2021 --crate-type staticlib --crate-name leditor_engine \
     src/engine/mod.rs -o "$out/libengine.a"
-for test in editor_checks explorer_files find_replace navigation; do
-    set -- "tests/$test.cpp"
+for test in features editor_checks explorer_files find_replace navigation; do
+    set -- "tests/$test.cpp" native/syntax.cpp
     case "$test" in
         find_replace) set -- "$@" native/find_bar.cpp ;;
         navigation) set -- "$@" native/navigation.cpp ;;

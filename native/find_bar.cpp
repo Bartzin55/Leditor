@@ -61,7 +61,7 @@ void FindBar::translate() {
 }
 
 void FindBar::attach(TextArea *area) {
-    if (area && area->unsupported) area = nullptr;
+    if (area && area->nonText()) area = nullptr;
     if (editor == area) return;
     disconnect(changed); disconnect(moved); clearMarks();
     editor = area;

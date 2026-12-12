@@ -34,7 +34,7 @@ void LineBar::translate() {
     refresh();
 }
 void LineBar::attach(TextArea *area) {
-    if (area && area->unsupported) area = nullptr;
+    if (area && area->nonText()) area = nullptr;
     if (editor == area) return;
     disconnect(linesChanged);
     editor = area;
@@ -89,7 +89,7 @@ Minimap::Minimap() {
     hide();
 }
 void Minimap::attach(TextArea *area) {
-    if (area && area->unsupported) area=nullptr;
+    if (area && area->nonText()) area=nullptr;
     if (editor==area) return;
     disconnect(changed); disconnect(scrolled);
     editor=area; dirty=true; update();

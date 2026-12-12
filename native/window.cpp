@@ -2,6 +2,7 @@
 #include "window.h"
 #include "file_save.h"
 #include <QCloseEvent>
+#include <QActionGroup>
 #include <QFileDialog>
 #include <QInputDialog>
 #include <QMessageBox>
@@ -130,18 +131,18 @@ Window::Window(void *state, Dispatch dispatch, Language &language) : state(state
 }
 
 bool Window::invoke(Action action) {
-    if (busy || (text && text->unsupported && (action == Action::Save || action == Action::SaveAs || action == Action::Duplicate))) return false;
+    if (busy || (text && text->nonText() && (action == Action::Save || action == Action::SaveAs || action == Action::Duplicate))) return false;
     QScopedValueRollback<bool> guard(busy, true);
     return dispatch(state, this, action);
 }
 
 void Window::toggleLine() {
-    if (!text || text->unsupported) return;
+    if (!text || text->nonText()) return;
     if (!findBar->isHidden()) findBar->toggle();
     lineBar->toggle();
 }
 void Window::toggleFind() {
-    if (!text || text->unsupported) return;
+    if (!text || text->nonText()) return;
     if (!lineBar->isHidden()) lineBar->toggle();
     findBar->toggle();
 }
@@ -152,11 +153,13 @@ void Window::activate() {
     findBar->attach(text);
     lineBar->attach(text);
     minimap->attach(text);
-    lineAction->setEnabled(text && !text->unsupported);
-    minimap->setVisible(text && !text->unsupported && mapAction->isChecked());
+    lineAction->setEnabled(text && !text->nonText());
+    minimap->setVisible(text && !text->nonText() && mapAction->isChecked());
     for (auto *item : {saveFile, saveAs, closeFile}) item->setEnabled(text != nullptr);
-    editCommands->setEnabled(text && !text->unsupported);
-    if (text && text->unsupported) { saveFile->setEnabled(false); saveAs->setEnabled(false); }
+    syntaxMenu->setEnabled(text && !text->nonText());
+    if (text) modes->actions().at(text->syntaxIndex)->setChecked(true);
+    editCommands->setEnabled(text && !text->nonText());
+    if (text && text->nonText()) { saveFile->setEnabled(false); saveAs->setEnabled(false); }
     tabs->setVisible(text != nullptr);
     plus->setVisible(text != nullptr);
     updateHistory();
@@ -210,7 +213,8 @@ void Window::addDocument(QString path, Bytes bytes, int eol) {
     area->toggleLine = [this]{ toggleLine(); };
     area->toggleExplorer = [this]{ setExplorer(panel->isHidden()); };
     area->configure(numbers->isChecked(), wrap->isChecked());
-    area->configureIndent(spaces->isChecked(), width->value());
+    area->configureIndent(spaces->isChecked(), width->value(), smart->isChecked());
+    area->ruler(edge->isChecked(), column->value());
     area->visuals(matchBraces->isChecked(), showSpace->isChecked(), guides->isChecked());
     area->autoPairs = pairs->isChecked();
     const int oldZoom = prefs.value("view/zoom", 0).toInt();
@@ -268,10 +272,12 @@ void Window::addDocument(QString path, Bytes bytes, int eol) {
 
 void Window::nameDocument(const QString &path, const QString &alias) {
     const int i = tabs->currentIndex();
+    const bool changed = text->path != path;
     text->path = path;
     text->defaultTitle = alias.isEmpty() && path.isEmpty();
     text->displayName = path.isEmpty() ? (alias.isEmpty() ? Leditor::tr("Untitled") : alias)
                                        : QFileInfo(path).fileName();
+    if (changed) detectSyntax(text);
     tabs->setTabText(i, QString(text->displayName).replace("&", "&&"));
     tabs->setTabToolTip(i, QDir::toNativeSeparators(path));
     activate();
@@ -347,14 +353,19 @@ extern "C" MimeFacts ui_mime(Bytes path,Bytes sample,bool extension) {
     name=mime.name().toUtf8();
     return {slice(name),mime.inherits("text/plain"),mime.inherits("application/zip"),mime.isDefault()};
 }
-void ui_unsupported(Window *w, Bytes path) {
+void ui_binary(Window *w, Bytes path) {
     w->addDocument(string(path),{},0);
-    w->text->unsupportedPage(Leditor::tr("Unsupported File format"));
-    w->tabs->setTabTextColor(w->tabs->currentIndex(),w->warningColor());
+    auto image = ImageCanvas::load(string(path));
+    if (!image.isNull()) {
+        w->text->showImage(std::move(image));
+    } else {
+        w->text->unsupportedPage(Leditor::tr("Unsupported File format"));
+        w->tabs->setTabTextColor(w->tabs->currentIndex(),w->warningColor());
+    }
     w->activate();
 }
 bool ui_needs_prompt(Window *w) {
-    if (w->text->unsupported) return false;
+    if (w->text->nonText()) return false;
     return w->text->isModified() || (w->text->path.isEmpty() &&
             (!w->text->defaultTitle || w->text->length() != 0));
 }
@@ -403,7 +414,7 @@ Bytes ui_choose(Window *w, bool save, Bytes current) {
 }
 
 bool ui_write(Window *w, Bytes path) {
-    if (w->text->unsupported) return false;
+    if (w->text->nonText()) return false;
     w->prepareManualSave();
     w->showSaving(true);
     const auto message = writeDocument(*w->text, string(path), false);
@@ -493,7 +504,7 @@ void ui_open_error(Window *w, OpenError kind, Bytes detail) {
     QString message;
     switch (kind) {
         case OpenError::Io: message = Leditor::tr("Could not open the file.\n%1").arg(string(detail)); break;
-        case OpenError::InvalidUtf8: return; // Handled by ui_unsupported.
+        case OpenError::InvalidUtf8: return; // Handled by ui_binary.
         case OpenError::NotRegular: message = Leditor::tr("Select a regular text file."); break;
         case OpenError::TooLarge: message = Leditor::tr("This file exceeds the editor's size limit."); break;
     }

@@ -30,6 +30,7 @@ struct SearchResults {int current,total,replaced,status;};
 extern "C" {
 void ed_outdent(Sci);
 void ed_tab(Sci);
+bool ed_remove_tab(Sci);
 void ed_above(Sci);
 int ed_trim(Sci,bool);
 bool ed_pair(Sci,unsigned);
@@ -84,3 +85,8 @@ void ed_width_hint(Sci,WidthCache);
 WheelStep ed_wheel(int,double,int,int);
 }
 extern "C" Bytes ed_format(Bytes);
+struct SyntaxMode { Bytes name; int lexer; Bytes words; };
+extern "C" SyntaxMode ed_mode(size_t);
+extern "C" size_t ed_detect(Bytes filename);
+extern "C" void ed_ruler(Sci,int column,int first,int last);
+extern "C" void ed_newline(Sci);

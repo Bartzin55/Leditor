@@ -57,7 +57,7 @@ impl Editor {
                     Ok(file) => {
                         view.show_document(file.meta.path.as_deref(), file.text(), file.meta.bom);
                     }
-                    Err(OpenError::InvalidUtf8) => view.unsupported(&path),
+                    Err(OpenError::InvalidUtf8) => view.show_binary(&path),
                     Err(error) => {
                         view.open_error(&error);
                         return false;

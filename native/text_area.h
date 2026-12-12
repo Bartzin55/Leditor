@@ -2,6 +2,7 @@
 #pragma once
 #include "bridge.h"
 #include "theme.h"
+#include "image_view.h"
 #include "document_stats.h"
 #include "text_commands.h"
 #include "line_edits.h"
@@ -26,6 +27,16 @@ class TextArea : public QsciScintilla {
 public:
     TextArea() {
         setUtf8(true);
+        setAutoIndent(false);
+        setBackspaceUnindents(true);
+        indicatorDefine(TextColorIndicator, 11);
+        indicatorDefine(HiddenIndicator, 12);
+        rulerTimer.setSingleShot(true);
+        connect(&rulerTimer, &QTimer::timeout, this, [this] {
+            ed_ruler(engine(*this), rulerColumn, rulerFirst, rulerLast);
+            rulerFirst = INT_MAX;
+            rulerLast = -1;
+        });
         for (auto id : {QsciCommand::ZoomIn, QsciCommand::ZoomOut}) {
             if (auto *cmd = standardCommands()->find(id)) {
                 cmd->setKey(0);
@@ -68,6 +79,12 @@ public:
             if (!(type & (SC_MOD_INSERTTEXT | SC_MOD_DELETETEXT))) return;
             stats.changed(pos, linesAdded);
             const int line = SendScintilla(SCI_LINEFROMPOSITION, pos);
+            if (rulerColumn) {
+                // Keep the union of dirty rows across a multi-edit undo or paste.
+                rulerFirst = std::min(rulerFirst, line);
+                rulerLast = std::max(line, rulerLast) + std::max(0, linesAdded);
+                rulerTimer.start(0);
+            }
             if (linesAdded != 0) widths.full = true;
             widths.first = std::min(widths.first, line);
             widths.last = std::max(widths.last, line);
@@ -93,9 +110,16 @@ public:
     std::function<void(int)> zoomChanged;
     std::function<void()> toggleExplorer, toggleFind, toggleLine;
     Theme theme = Theme::forDark(true);
+    size_t syntaxIndex = 0;
+    bool manualSyntax = false;
+    void syntax(size_t index);
+    void syntaxColors();
     void colors(const Theme &t) {
         theme = t;
         setPaper(QColor(t.paper)); setColor(QColor(t.ink));
+        if (syntaxIndex) syntaxColors();
+        setEdgeColor(QColor(t.muted));
+        setIndicatorForegroundColor(QColor(t.paper) == Qt::white ? QColor("#c4162c") : QColor("#ff6363"), 11);
         setMarginsBackgroundColor(QColor(t.margin)); setMarginsForegroundColor(QColor(t.muted));
         setCaretForegroundColor(QColor(t.ink)); setCaretLineBackgroundColor(QColor(t.line));
         setMatchedBraceForegroundColor(QColor(t.gold)); setMatchedBraceBackgroundColor(QColor(t.line));
@@ -107,7 +131,16 @@ public:
     }
     void setPercent(int value) {
         zoomPercent = std::clamp(value, 5, 800);
+        if (image) {
+            image->zoom(zoomPercent);
+            if (zoomChanged) zoomChanged(zoomPercent);
+            return;
+        }
         const int scaled = std::max(1, qRound(baseSize * zoomPercent / 100.0));
+        if (syntaxIndex) {
+            for (int style = 1; style <= 255; ++style)
+                SendScintilla(SCI_STYLESETSIZEFRACTIONAL, style, scaled);
+        }
         for (int style : {0, int(STYLE_DEFAULT), int(STYLE_LINENUMBER), ActiveNumberStyle,
                           int(STYLE_BRACELIGHT), int(STYLE_BRACEBAD), int(STYLE_INDENTGUIDE)})
             SendScintilla(SCI_STYLESETSIZEFRACTIONAL, style, scaled);
@@ -124,6 +157,27 @@ public:
         if (!matching) SendScintilla(SCI_BRACEHIGHLIGHT, -1L, -1L);
         setWhitespaceVisibility(whitespace ? WsVisible : WsInvisible);
         SendScintilla(SCI_SETINDENTATIONGUIDES, guides ? SC_IV_LOOKBOTH : SC_IV_NONE);
+    }
+    ImageCanvas *image = nullptr;
+    bool nonText() const { return image || unsupported; }
+    void showImage(QImage pixels) {
+        image = new ImageCanvas(std::move(pixels));
+        image->zoom(zoomPercent);
+        setReadOnly(true);
+        setContextMenuPolicy(Qt::NoContextMenu);
+        configure(false, false);
+        setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+        setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+        auto *scroll = new QScrollArea(viewport());
+        scroll->setFrameShape(QFrame::NoFrame);
+        scroll->setAlignment(Qt::AlignCenter);
+        scroll->setWidget(image);
+        scroll->viewport()->installEventFilter(this);
+        imageViewport = scroll->viewport();
+        auto *cover = new QVBoxLayout(viewport());
+        cover->setContentsMargins(0,0,0,0);
+        cover->addWidget(scroll);
+        setFocusProxy(scroll);
     }
     QLabel *unsupported = nullptr;
     void unsupportedPage(const QString &label) {
@@ -145,10 +199,28 @@ public:
     QString path;
     QString displayName;
 
-    void configureIndent(bool spaces, int width) {
+    void ruler(bool enabled, int column) {
+        rulerColumn = enabled && !nonText() ? std::clamp(column, 10, 200) : 0;
+        setEdgeMode(rulerColumn ? EdgeLine : EdgeNone);
+        if (rulerColumn) setEdgeColumn(rulerColumn);
+        rulerTimer.stop();
+        rulerFirst = INT_MAX;
+        rulerLast = -1;
+        ed_ruler(engine(*this), rulerColumn, 0, lines()-1);
+    }
+
+    void newline() {
+        if (backspaceUnindents()) ed_newline(engine(*this));
+        else SendScintilla(SCI_NEWLINE);
+    }
+
+    void configureIndent(bool spaces, int width, bool smart = true) {
+        setBackspaceUnindents(smart);
         setIndentationsUseTabs(!spaces);
-        if (tabWidth() != width) stats.invalidate();
+        const bool moved = tabWidth() != width;
+        if (moved) stats.invalidate();
         setTabWidth(width);
+        if (moved && rulerColumn) ruler(true, rulerColumn);
         setIndentationWidth(width);
         widths.full = true;
         measureTimer.start();
@@ -161,7 +233,7 @@ public:
     void copyText() { SendScintilla(SCI_COPYALLOWLINE); }
 
     void configure(bool numbers, bool wrap) {
-        showNumbers = numbers;
+        showNumbers = numbers && !image;
         updateMargin();
         setWrapMode(wrap ? WrapWord : WrapNone);
         if (!wrap) { widths.full = true; measureTimer.start(); }
@@ -176,6 +248,16 @@ public:
     }
 
 protected:
+    bool eventFilter(QObject *obj, QEvent *ev) override {
+        if (obj == imageViewport && ev->type() == QEvent::Wheel) {
+            auto *wheel = static_cast<QWheelEvent *>(ev);
+            if (wheel->modifiers() & Qt::ControlModifier) {
+                wheelEvent(wheel);
+                return true;
+            }
+        }
+        return QsciScintilla::eventFilter(obj, ev);
+    }
     void wheelEvent(QWheelEvent *event) override {
         if (!(event->modifiers() & Qt::ControlModifier)) { QsciScintilla::wheelEvent(event); return; }
         event->accept();
@@ -196,11 +278,18 @@ protected:
         if ((mods & Qt::ControlModifier) && !(mods & (Qt::AltModifier | Qt::MetaModifier)) &&
             (key == Qt::Key_Plus || key == Qt::Key_Minus || key == Qt::Key_Equal)) {
             setPercent(key == Qt::Key_Equal ? 100 : zoomPercent + (key == Qt::Key_Plus ? 5 : -5));
+        } else if (nonText()) {
+            event->ignore();
+            return;
         } else if (autoPairs && !(mods & (Qt::ControlModifier | Qt::MetaModifier)) &&
                    event->text().size() == 1 && line_edits::pair(*this, event->text().front())) {
             event->accept();
         } else if ((key == Qt::Key_Return || key == Qt::Key_Enter) &&
             (mods & ~Qt::KeypadModifier) == Qt::ShiftModifier) insertAbove(*this);
+        else if ((key == Qt::Key_Return || key == Qt::Key_Enter) && !(mods & ~Qt::KeypadModifier))
+            newline();
+        else if (key == Qt::Key_Backspace && !mods && backspaceUnindents() &&
+                 ed_remove_tab(engine(*this))) event->accept();
         else if (event->matches(QKeySequence::Cut)) cutText();
         else if (event->matches(QKeySequence::Copy)) copyText();
         else if (event->matches(QKeySequence::Paste)) paste();
@@ -225,9 +314,12 @@ protected:
     }
 
 private:
+    QWidget *imageViewport = nullptr;
+    int rulerColumn = 0, rulerFirst = INT_MAX, rulerLast = -1;
+    QTimer rulerTimer;
     QElapsedTimer snap;
     double wheelRemainder = 0;
-    static constexpr int ActiveNumberStyle = 40;
+    static constexpr int ActiveNumberStyle = 255;
     MarginRange margin;
     bool showNumbers = true;
     void updateNumbers() {

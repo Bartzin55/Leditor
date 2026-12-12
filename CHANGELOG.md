@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.9.0-alpha — 2026-12-12
+
+- **Destaque de sintaxe** em Exibir, com detecção por nome e extensão, seleção manual por aba e cores para os temas claro e escuro. O modo Texto simples vem primeiro. Os demais modos do QScintilla aparecem em ordem alfabética.
+- **Visualizador de imagens** para PNG e JPEG pelo menu Arquivo e pelo explorador. As abas de imagem são somente leitura, ocultam a numeração e o minimapa e mostram apenas o zoom no rodapé. A sessão restaura o caminho e o zoom.
+- **Indentação inteligente** em Editar, ativada por padrão. Enter preserva o recuo anterior. Backspace remove uma unidade de indentação, inclusive quando Tab insere espaços.
+- **Régua** opcional de 10 a 200 colunas, inicialmente oculta e configurada na coluna 80. O texto excedente aparece em vermelho sem alterar a quebra visual.
+- Preferências persistentes, ajuda de atalhos, diálogo Sobre, documentação e traduções em inglês, português brasileiro e espanhol atualizados.
+- Testes de detecção, troca de modos, temas, indentação, régua e imagens. O analisador de Maxima trabalha sobre uma cópia com preenchimento para evitar um erro de limite no QScintilla 2.14.1.
+
 ## 0.8.0-alpha — 2026-12-09
 
 - **Ir para linha** no menu Exibir e no atalho Ctrl+G. A barra valida o número informado, respeita linhas lógicas com quebra visual e alterna com Localizar e substituir.

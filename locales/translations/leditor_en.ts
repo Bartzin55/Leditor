@@ -553,5 +553,41 @@
             <source>Minimap</source>
             <translation>Minimap</translation>
         </message>
+        <message>
+            <source>Syntax Highlighting</source>
+            <translation>Syntax Highlighting</translation>
+        </message>
+        <message>
+            <source>Detect language</source>
+            <translation>Detect language</translation>
+        </message>
+        <message>
+            <source>Ruler</source>
+            <translation>Ruler</translation>
+        </message>
+        <message>
+            <source>Show ruler</source>
+            <translation>Show ruler</translation>
+        </message>
+        <message>
+            <source>Column</source>
+            <translation>Column</translation>
+        </message>
+        <message>
+            <source>Smart indentation</source>
+            <translation>Smart indentation</translation>
+        </message>
+        <message>
+            <source>New line (preserve indentation when smart indentation is on)</source>
+            <translation>New line (preserve indentation when smart indentation is on)</translation>
+        </message>
+        <message>
+            <source>Delete back or remove one smart indent</source>
+            <translation>Delete back or remove one smart indent</translation>
+        </message>
+        <message>
+            <source>Zoom: %1%</source>
+            <translation>Zoom: %1%</translation>
+        </message>
     </context>
 </TS>

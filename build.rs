@@ -52,6 +52,7 @@ fn main() {
         "themes",
         "find_bar",
         "navigation",
+        "syntax",
     ] {
         let object = out.join(format!("{source}.o"));
         let mut compile = Command::new(&cxx);

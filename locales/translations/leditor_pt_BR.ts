@@ -553,5 +553,41 @@
             <source>Minimap</source>
             <translation>Minimapa</translation>
         </message>
+        <message>
+            <source>Syntax Highlighting</source>
+            <translation>Destaque de sintaxe</translation>
+        </message>
+        <message>
+            <source>Detect language</source>
+            <translation>Detectar linguagem</translation>
+        </message>
+        <message>
+            <source>Ruler</source>
+            <translation>Régua</translation>
+        </message>
+        <message>
+            <source>Show ruler</source>
+            <translation>Mostrar régua</translation>
+        </message>
+        <message>
+            <source>Column</source>
+            <translation>Coluna</translation>
+        </message>
+        <message>
+            <source>Smart indentation</source>
+            <translation>Indentação inteligente</translation>
+        </message>
+        <message>
+            <source>New line (preserve indentation when smart indentation is on)</source>
+            <translation>Nova linha (preserva o recuo com a indentação inteligente ativa)</translation>
+        </message>
+        <message>
+            <source>Delete back or remove one smart indent</source>
+            <translation>Apagar à esquerda ou remover um nível de indentação inteligente</translation>
+        </message>
+        <message>
+            <source>Zoom: %1%</source>
+            <translation>Zoom: %1%</translation>
+        </message>
     </context>
 </TS>

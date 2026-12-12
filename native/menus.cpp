@@ -83,6 +83,7 @@ void Window::createMenus() {
                 static_cast<TextArea *>(stack->widget(i))->configure(numbers->isChecked(), wrap->isChecked());
         });
     }
+    syntaxOptions(view);
     viewingOptions(view);
     auto *other = menuBar()->addMenu(Leditor::tr("&Other"));
     sessionOptions(other);
@@ -144,9 +145,10 @@ void Window::createEditMenu() {
     auto *above = edit->addAction(Leditor::tr("Insert line above"), this, [this] { if (text) insertAbove(*text); });
     above->setShortcuts({QKeySequence(QStringLiteral("Shift+Return")), QKeySequence(QStringLiteral("Shift+Enter"))});
     edit->addAction(Leditor::tr("Insert line below"), this, [this] {
-        if (text) text->SendScintilla(QsciScintilla::SCI_NEWLINE);
+        if (text && !text->nonText()) text->newline();
     });
     edit->addSeparator();
+    smart = setting(edit, Leditor::tr("Smart indentation"), "edit/smart", true);
     spaces = edit->addAction(Leditor::tr("Convert tabs to spaces"));
     spaces->setCheckable(true);
     spaces->setChecked(prefs.value("edit/spaces", false).toBool());
@@ -167,9 +169,10 @@ void Window::createEditMenu() {
         prefs.setValue("edit/spaces", spaces->isChecked());
         prefs.setValue("edit/width", width->value());
         for (int i = 0; i < stack->count(); ++i)
-            static_cast<TextArea *>(stack->widget(i))->configureIndent(spaces->isChecked(), width->value());
+            static_cast<TextArea *>(stack->widget(i))->configureIndent(spaces->isChecked(), width->value(), smart->isChecked());
         updateFooter();
     };
+    connect(smart, &QAction::toggled, this, applyIndent);
     connect(spaces, &QAction::toggled, this, applyIndent);
     connect(width, &QSpinBox::valueChanged, this, applyIndent);
     editingOptions(edit);
@@ -200,7 +203,7 @@ void Window::tabMenu(QPoint pos) {
     QMenu menu(this);
     auto add = [&](const QString &label, Action action) {
         auto *item = menu.addAction(label, this, [this, target, action] { onTab(target, action); });
-        if (target->unsupported && (action == Action::Save || action == Action::SaveAs || action == Action::Duplicate)) item->setEnabled(false);
+        if (target->nonText() && (action == Action::Save || action == Action::SaveAs || action == Action::Duplicate)) item->setEnabled(false);
     };
     add(Leditor::tr("Close"), Action::Close);
     add(Leditor::tr("Close all"), Action::CloseAll);
@@ -219,7 +222,7 @@ void Window::about() {
     auto *layout = new QVBoxLayout(&dialog);
     for (const auto &line : {QStringLiteral("Leditor"),
              Leditor::tr("Version: %1").arg(QApplication::applicationVersion()),
-             Leditor::tr("Release date: %1").arg(QLocale().toString(QDate(2026, 12, 9), QLocale::ShortFormat)),
+             Leditor::tr("Release date: %1").arg(QLocale().toString(QDate(2026, 12, 12), QLocale::ShortFormat)),
              Leditor::tr("GitHub:")}) {
         auto *label = new QLabel(line);
         label->setAlignment(Qt::AlignCenter);
@@ -254,6 +257,8 @@ void Window::shortcuts() {
         table->setItem(row, 0, new QTableWidgetItem(name));
         table->setItem(row, 1, new QTableWidgetItem(label));
     };
+    add(QKeySequence(Qt::Key_Return), Leditor::tr("New line (preserve indentation when smart indentation is on)"));
+    add(QKeySequence(Qt::Key_Backspace), Leditor::tr("Delete back or remove one smart indent"));
     add(QKeySequence(Qt::Key_Tab), Leditor::tr("Indent or insert one tab unit"));
     add(QKeySequence(QStringLiteral("Shift+Tab")), Leditor::tr("Unindent current or selected lines"));
     for (auto *menu : menuBar()->findChildren<QMenu *>())
@@ -306,11 +311,11 @@ QAction *Window::setting(QMenu *menu, const QString &label, const QString &key, 
 void Window::viewingOptions(QMenu *view) {
     lineAction = view->addAction(Leditor::tr("Go to line"),this,[this]{toggleLine();});
     lineAction->setShortcut(QKeySequence("Ctrl+G"));
-    lineAction->setEnabled(text && !text->unsupported);
+    lineAction->setEnabled(text && !text->nonText());
     mapAction = setting(view,Leditor::tr("Minimap"),"view/minimap",false);
     minimap->setAccessibleName(mapAction->text());
     connect(mapAction,&QAction::toggled,this,[this](bool on){
-        minimap->setVisible(on && text && !text->unsupported);
+        minimap->setVisible(on && text && !text->nonText());
     });
     view->addSeparator();
     auto zoomAction = [&](const QString &caption, QList<QKeySequence> keys, int step) {
@@ -364,3 +369,65 @@ void Window::editingOptions(QMenu *edit) {
     });
 }
 
+
+void Window::detectSyntax(TextArea *area) {
+    if (!area->manualSyntax && !area->nonText())
+        area->syntax(detect->isChecked() ? ed_detect(slice(area->displayName.toUtf8())) : 0);
+}
+
+void Window::syntaxOptions(QMenu *view) {
+    syntaxMenu = view->addMenu(Leditor::tr("Syntax Highlighting"));
+    syntaxMenu->setStyleSheet(
+        "QMenu { menu-scrollable: 1; }"
+        "QMenu::indicator:exclusive {width:8px;height:8px;border-radius:5px;"
+        "border:1px solid #868e98;background:transparent;}"
+        "QMenu::indicator:exclusive:checked {background:#50adf8;border:1px solid #427caa;}"
+        "QMenu::indicator:exclusive:checked:selected {background:white;border-color:white;}");
+    detect = setting(syntaxMenu, Leditor::tr("Detect language"), "view/detectLanguage", true);
+    syntaxMenu->addSeparator();
+    modes = new QActionGroup(syntaxMenu);
+    for (size_t i = 0; ; ++i) {
+        const auto mode = ed_mode(i);
+        if (!mode.name.len) break;
+        auto *action = syntaxMenu->addAction(i ? decodeUtf8(mode.name) : Leditor::tr("Plain text"));
+        action->setCheckable(true);
+        modes->addAction(action);
+        connect(action, &QAction::triggered, this, [this, i] {
+            if (!text || text->nonText()) return;
+            text->manualSyntax = true;
+            text->syntax(i);
+        });
+    }
+    connect(detect, &QAction::toggled, this, [this] {
+        for (int i = 0; i < stack->count(); ++i) {
+            auto *area = static_cast<TextArea *>(stack->widget(i));
+            if (area == text) area->manualSyntax = false;
+            detectSyntax(area);
+        }
+        if (text) modes->actions().at(text->syntaxIndex)->setChecked(true);
+    });
+
+    auto *ruler = view->addMenu(Leditor::tr("Ruler"));
+    edge = setting(ruler, Leditor::tr("Show ruler"), "view/ruler", false);
+    auto *field = new QWidget(ruler);
+    auto *row = new QHBoxLayout(field);
+    auto *label = new QLabel(Leditor::tr("Column"), field);
+    column = new QSpinBox(field);
+    column->setRange(10, 200);
+    column->setValue(prefs.value("view/rulerColumn", 80).toInt());
+    column->setAccessibleName(label->text());
+    column->setKeyboardTracking(false);
+    label->setBuddy(column);
+    row->addWidget(label);
+    row->addWidget(column);
+    auto *action = new QWidgetAction(ruler);
+    action->setDefaultWidget(field);
+    ruler->addAction(action);
+    auto apply = [this] {
+        prefs.setValue("view/rulerColumn", column->value());
+        for (int i = 0; i < stack->count(); ++i)
+            static_cast<TextArea *>(stack->widget(i))->ruler(edge->isChecked(), column->value());
+    };
+    connect(column, &QSpinBox::valueChanged, this, apply);
+    connect(edge, &QAction::toggled, this, apply);
+}

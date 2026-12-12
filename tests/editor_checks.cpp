@@ -90,7 +90,7 @@ int main(int argc, char **argv) {
         area.viewport()->repaint();
         check(area.marginWidth(0) > 0 && area.SendScintilla(S::SCI_GETMARGINRIGHT) < area.marginWidth(0),
               "numbers use Scintilla's left margin");
-        check(area.SendScintilla(S::SCI_MARGINGETSTYLE,91) == 40 &&
+        check(area.SendScintilla(S::SCI_MARGINGETSTYLE,91) == 255 &&
               area.SendScintilla(S::SCI_MARGINGETTEXT,91) == 2, "active line 92 in the left margin");
     }
     return 0;

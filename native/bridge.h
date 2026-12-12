@@ -14,7 +14,7 @@ extern "C" {
 int ui_run(void *state, Dispatch dispatch, Bytes english, Bytes portuguese, Bytes spanish, Bytes version);
 int ui_count(Window *w);
 Bytes ui_path(Window *w);
-void ui_unsupported(Window *w, Bytes path);
+void ui_binary(Window *w, Bytes path);
 bool ui_needs_prompt(Window *w);
 Choice ui_confirm(Window *w);
 Bytes ui_choose(Window *w, bool save, Bytes current);

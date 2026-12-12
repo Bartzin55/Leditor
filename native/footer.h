@@ -81,6 +81,13 @@ public:
         grid->addWidget(metadata, 0, 2, Qt::AlignRight);
     }
     void refresh(TextArea &editor, bool saving) {
+        left->setVisible(!editor.image);
+        status->setVisible(!editor.image);
+        if (editor.image) {
+            metadata->setText(Leditor::tr("Zoom: %1%").arg(editor.zoomPercent));
+            arrange();
+            return;
+        }
         using S = QsciScintilla;
         const bool selected = !editor.SendScintilla(S::SCI_GETSELECTIONEMPTY);
         const long pos = editor.SendScintilla(S::SCI_GETCURRENTPOS);

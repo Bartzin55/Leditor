@@ -51,6 +51,7 @@ void Window::reconcile(const QString &oldPath,const QString &replacement) {
         if (area->path.isEmpty()) {
             area->autoTimer.stop(); area->diskHash.clear(); area->autoError.clear(); area->defaultTitle=false;
         } else area->displayName=QFileInfo(area->path).fileName();
+        if (!area->path.isEmpty()) detectSyntax(area);
         const int tab=tabs->indexOfPage(area);
         tabs->setTabText(tab,QString(area->displayName).replace("&","&&"));
         tabs->setTabToolTip(tab,QDir::toNativeSeparators(area->path));

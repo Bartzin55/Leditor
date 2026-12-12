@@ -39,6 +39,8 @@ struct Window : QMainWindow {
     void restoreLastSession();
     void sessionOptions(QMenu *other);
     void editingOptions(QMenu *edit);
+    void syntaxOptions(QMenu *view);
+    void detectSyntax(TextArea *area);
     void viewingOptions(QMenu *view);
     QAction *setting(QMenu *menu, const QString &label, const QString &key, bool initial);
     void notice(const QString &message);
@@ -73,7 +75,10 @@ private:
     FindBar *findBar;
     LineBar *lineBar;
     Minimap *minimap;
-    QAction *lineAction, *mapAction;
+    QAction *lineAction, *mapAction, *detect, *smart, *edge;
+    QMenu *syntaxMenu;
+    QActionGroup *modes;
+    QSpinBox *column;
     void toggleLine();
     void toggleFind();
     bool themeApplied = false, darkTheme = true;

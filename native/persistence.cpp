@@ -42,7 +42,7 @@ void Window::sessionOptions(QMenu *other) {
 void Window::autoSave(TextArea *area, bool final) {
     area->autoTimer.stop();
     ed_autosave(this,area,engine(*area),{automatic->isChecked(),session.owned(),
-        !area->path.isEmpty(),bool(area->unsupported),area->isModified(),trim->isChecked(),
+        !area->path.isEmpty(),area->nonText(),area->isModified(),trim->isChecked(),
         area->deferredTrim>=0,!final && area==text && area->hasFocus()});
 }
 extern "C" void ui_auto_trimmed(void *widget,int line) {
@@ -75,8 +75,8 @@ bool Window::checkpoint() {
         tab[QStringLiteral("anchor")] = qint64(area->SendScintilla(QsciScintilla::SCI_GETANCHOR));
         tab[QStringLiteral("caret")] = qint64(area->SendScintilla(QsciScintilla::SCI_GETCURRENTPOS));
         tab[QStringLiteral("zoom")] = area->zoomPercent;
-        if (area->unsupported && area->path.isEmpty()) tab[QStringLiteral("unsupported")] = true;
-        if (ed_keep_draft(engine(*area),!area->path.isEmpty(),bool(area->unsupported))) {
+        if (area->nonText() && area->path.isEmpty()) tab[QStringLiteral("unsupported")] = true;
+        if (ed_keep_draft(engine(*area),!area->path.isEmpty(),area->nonText())) {
             tab[QStringLiteral("draft")] = editorBytes(*area).toByteArray();
             tab[QStringLiteral("base")] = area->diskHash;
         }
@@ -146,12 +146,12 @@ void Window::restoreLastSession() {
 
 extern "C" bool ui_restore_open(Window *w,Bytes path) { return w->openPath(decodeUtf8(path)); }
 extern "C" void ui_restore_new(Window *w,bool unsupported) {
-    if (unsupported) ui_unsupported(w,{});
+    if (unsupported) ui_binary(w,{});
     else w->invoke(Action::New);
 }
 extern "C" OpenTab ui_restore_snapshot(Window *w) {
     auto *a=w->text;
-    return {engine(*a),slice(editorBytes(*a)),slice(a->diskHash),bool(a->unsupported)};
+    return {engine(*a),slice(editorBytes(*a)),slice(a->diskHash),a->nonText()};
 }
 extern "C" void ui_restore_bom(Window *w,bool value) { w->text->bom=value; }
 extern "C" void ui_restore_base(Window *w,Bytes base,bool conflict) {

@@ -113,6 +113,19 @@ public:
     size_t syntaxIndex = 0;
     bool manualSyntax = false;
     void syntax(size_t index);
+    void editorFont(const QString &family) {
+        if (nonText()) return;
+        selectedFamily = family;
+        // Target Scintilla's text styles only. Keep the margin, widgets and
+        // UI font unchanged, along with zoom, colors and lexer emphasis.
+        const auto face = (family.isEmpty() ? font().family() : family).toUtf8();
+        for (int style = 0; style < ActiveNumberStyle; ++style) {
+            if (style != STYLE_LINENUMBER)
+                SendScintilla(SCI_STYLESETFONT, style, face.constData());
+        }
+        widths.full = true;
+        measureTimer.start(20);
+    }
     void syntaxColors();
     void colors(const Theme &t) {
         theme = t;
@@ -314,6 +327,7 @@ protected:
     }
 
 private:
+    QString selectedFamily;
     QWidget *imageViewport = nullptr;
     int rulerColumn = 0, rulerFirst = INT_MAX, rulerLast = -1;
     QTimer rulerTimer;

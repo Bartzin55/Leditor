@@ -589,5 +589,21 @@
             <source>Zoom: %1%</source>
             <translation>Zoom: %1%</translation>
         </message>
+        <message>
+            <source>Fonts</source>
+            <translation>Fonts</translation>
+        </message>
+        <message>
+            <source>System Default</source>
+            <translation>System Default</translation>
+        </message>
+        <message>
+            <source>Leditor cannot use “%1”. Please choose another monospaced TTF or OTF font.</source>
+            <translation>Leditor cannot use “%1”. Please choose another monospaced TTF or OTF font.</translation>
+        </message>
+        <message>
+            <source>Could not install the fonts in %1. Built-in fonts are still available.</source>
+            <translation>Could not install the fonts in %1. Built-in fonts are still available.</translation>
+        </message>
     </context>
 </TS>

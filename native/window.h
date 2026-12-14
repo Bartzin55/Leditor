@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 #include "footer.h"
+#include "fonts.h"
 #include "find_bar.h"
 #include "navigation.h"
 #include "tab_bar.h"
@@ -71,6 +72,10 @@ private:
     QStackedWidget *stack;
     Language &language;
     QSettings prefs;
+    FontCatalog fonts;
+    QString editorFamily;
+    void fontOptions(QMenu *view);
+    void applyFont(const QString &family);
     Footer *footer;
     FindBar *findBar;
     LineBar *lineBar;

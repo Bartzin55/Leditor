@@ -3,6 +3,7 @@
 //! and dispatches messages on its GUI thread. No widget pointer is retained.
 mod edits;
 pub(crate) mod files;
+mod fonts;
 mod format;
 pub(crate) mod messages;
 mod navigation;
@@ -19,7 +20,7 @@ use std::ffi::c_void;
 #[derive(Clone, Copy)]
 pub struct Sci {
     widget: *const c_void,
-    read: extern "C" fn(*const c_void, isize, isize, *mut u8),
+    read: extern "C" fn(*const c_void, isize, isize, *mut u8, bool),
     send: extern "C" fn(*const c_void, u32, isize, isize) -> isize,
 }
 impl Sci {
@@ -68,7 +69,7 @@ impl Sci {
     fn bytes(self, start: isize, end: isize) -> Vec<u8> {
         let size = (end - start) as usize;
         let mut bytes = vec![0; size + 1];
-        (self.read)(self.widget, start, end, bytes.as_mut_ptr());
+        (self.read)(self.widget, start, end, bytes.as_mut_ptr(), false);
         bytes.truncate(size);
         bytes
     }

@@ -60,7 +60,10 @@ unsafe extern "C" fn ed_map_draw(s: Sci, out: *mut u8, width: i32, height: i32) 
     pixels.fill(0);
     let lines = s.get(SCI_GETLINECOUNT);
     let tab = s.get(SCI_GETTABWIDTH).max(1) as usize;
-    let mut sample = vec![0; w * 4 + 1];
+    // SCI_GETSTYLEDTEXT returns (byte, style) pairs and two trailing zeros.
+    // Read each sampled row once, regardless of how many styles it contains.
+    let mut sample = vec![0; w * 4];
+    let mut styled = vec![0; 2 * (sample.len() + 1)];
     let mut previous = -1;
     for y in 0..map_height(lines, height) {
         let line = line_at(y, height, lines);
@@ -71,9 +74,12 @@ unsafe extern "C" fn ed_map_draw(s: Sci, out: *mut u8, width: i32, height: i32) 
         let start = s.at(SCI_POSITIONFROMLINE, line);
         let end = s
             .at(SCI_GETLINEENDPOSITION, line)
-            .min(start + (sample.len() - 1) as isize);
-        (s.read)(s.widget, start, end, sample.as_mut_ptr());
-        let bytes = &sample[..(end - start) as usize];
+            .min(start + sample.len() as isize);
+        (s.read)(s.widget, start, end, styled.as_mut_ptr(), true);
+        let bytes = &mut sample[..(end - start) as usize];
+        for (i, byte) in bytes.iter_mut().enumerate() {
+            *byte = styled[i * 2];
+        }
         // The bounded sample may end inside a UTF-8 scalar.
         let text = match std::str::from_utf8(bytes) {
             Ok(text) => text,
@@ -81,12 +87,13 @@ unsafe extern "C" fn ed_map_draw(s: Sci, out: *mut u8, width: i32, height: i32) 
         };
         let row = &mut pixels[y as usize * w..][..w];
         let mut column = 0;
-        for ch in text.chars() {
+        for (offset, ch) in text.char_indices() {
             if column >= w {
                 break;
             }
             if !ch.is_whitespace() {
-                row[column] = 1;
+                // Index zero is the background. Style 255 belongs to the margin.
+                row[column] = styled[2 * offset + 1].saturating_add(1);
             }
             column += if ch == '\t' { tab - column % tab } else { 1 };
         }

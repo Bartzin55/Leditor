@@ -48,5 +48,18 @@ int main(int argc,char **argv) {
     editor->getCursorPosition(&line,&column);
     check(line==1000 && column==0,"last map pixel reaches trailing empty line");
     check(editor->text()==document,"navigation preserves document bytes");
+    editor->configure(true,false);
+    editor->setText(QStringLiteral("fn main() { let x = 5; } // note\n").repeated(100));
+    editor->setCursorPosition(0,0);
+    editor->setFirstVisibleLine(0);
+    editor->syntax(ed_detect(slice("main.rs")));
+    app.processEvents();
+    const auto rust = map->grab().toImage();
+    check(rust.pixelColor(1,0)!=rust.pixelColor(4,0),"keyword and identifier colors");
+    editor->colors(Theme::forDark(true));
+    check(map->grab().toImage().pixelColor(1,0)!=rust.pixelColor(1,0),"syntax palette follows theme");
+    editor->syntax(0);
+    const auto plain = map->grab().toImage();
+    check(plain.pixelColor(1,0)==plain.pixelColor(4,0),"plain text clears syntax palette");
     return 0;
 }

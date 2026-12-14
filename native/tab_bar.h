@@ -12,6 +12,8 @@
 class DocumentBar : public QTabBar {
 public:
     DocumentBar() {
+        setObjectName("documentTabs");
+        setDrawBase(false);
         setMovable(true);
         setExpanding(false);
         setUsesScrollButtons(true);
@@ -54,6 +56,12 @@ public:
         return -1;
     }
 protected:
+    // Some Windows styles reserve the scroll buttons' minimum width even
+    // with one short tab. Size the strip to that tab, keeping + adjacent.
+    QSize minimumSizeHint() const override {
+        const auto hint = QTabBar::minimumSizeHint();
+        return count() == 1 ? hint.boundedTo(sizeHint()) : hint;
+    }
     void mousePressEvent(QMouseEvent *event) override {
         if (event->button() == Qt::LeftButton) {
             previousPage = tabData(currentIndex()).value<QWidget *>();

@@ -1,4 +1,4 @@
-# Leditor 0.9.0-alpha
+# Leditor 0.10.0-alpha
 
 **A lightweight, offline text editor for Linux and Windows.**
 
@@ -7,12 +7,25 @@ Open a file or an entire folder, jump straight to the line you need, and keep se
 - **Read code in color.** Leditor recognizes source files by name or extension. Choose a different language for any tab in **View → Syntax Highlighting**. Switch off **Detect language** to open new documents as plain text.
 - **Preview images alongside your work.** Open a PNG or JPEG from **File** or the explorer. The read-only preview gives the whole tab to the image. Use the View menu, `Ctrl++`, `Ctrl+-`, `Ctrl+=`, or `Ctrl` and the mouse wheel to zoom.
 - **Keep your files within reach.** Browse multiple folders in the built-in file explorer and drag tabs to organize your workspace. Each tab remembers its cursor position, selection, and undo history while it’s open.
-- **Find your way through long files.** Press `Ctrl+F` to find and replace text or `Ctrl+G` to jump to a line. Turn on the clickable minimap to see where you are and move around the document.
+- **Find your way through long files.** Press `Ctrl+F` to find and replace text or `Ctrl+G` to jump to a line. Turn on the clickable minimap to see where you are and move around the document. The minimap follows the active syntax colors and switches back to a single color for plain text.
 - **Pick up where you left off.** Autosave writes changes to files you’ve already saved. Session restore brings back open tabs, folders, and available drafts. If a file changes on disk, autosave keeps your edits in the editor and leaves the disk copy intact.
 - **Make the editor yours.** Choose a light, dark, or system theme. Adjust zoom, line numbers, word wrap, and indentation. Switch the interface between English, Brazilian Portuguese, and Spanish.
 - **Edit with fewer keystrokes.** Use bracket matching, automatic delimiter pairing, and commands to change case, sort selected text, or trim trailing whitespace on save.
 
 Leditor runs offline and preserves existing UTF-8 byte order marks and line endings, including mixed line endings within the same file.
+
+## Editor fonts
+
+**View → Fonts** starts with **System Default**, the operating system’s monospaced font. Choose from ten [bundled open-source families](assets/fonts/README.md), including Fira Code, JetBrains Mono, and Source Code Pro. Your choice applies to the text in every editor tab and persists across launches. Menus, line numbers, tabs, and the status bar keep their original fonts.
+
+To add a font, launch Leditor once, then copy a monospaced `.ttf` or `.otf` file into the appropriate folder.
+
+| Platform | Folder |
+| --- | --- |
+| Linux | `~/.local/share/Leditor/fonts/` or `$XDG_DATA_HOME/Leditor/fonts/` if configured |
+| Windows | `%LOCALAPPDATA%\Leditor\fonts\` |
+
+Reopen **View → Fonts** to refresh the list. Fonts are registered for Leditor only. If a file is unreadable or proportional, selecting it shows a warning and keeps the last valid choice.
 
 ## Working with code
 
@@ -63,11 +76,11 @@ The build uses `qmake6 -query` to locate Qt headers and libraries. For a custom 
 
 ## Tests
 
-Run `cargo test --locked --offline` for the Rust tests. On Linux, run `sh tests/native-checks.sh` from the project root to exercise the Qt and QScintilla integration offscreen, including syntax selection, indentation, the ruler, and image previews.
+Run `cargo test --locked --offline` for the Rust tests. On Linux, run `sh tests/native-checks.sh` from the project root to exercise the Qt and QScintilla integration offscreen, including font loading, syntax colors in the minimap, indentation, the ruler, and image previews.
 
 ## License
 
-Leditor is licensed under the **GNU General Public License v3.0 or later (GPL-3.0-or-later)**. Qt and QScintilla retain their own licenses. [Read the full license](LICENSE).
+Leditor is licensed under the **GNU General Public License v3.0 or later (GPL-3.0-or-later)**. Qt and QScintilla retain their own licenses. The [bundled fonts](assets/fonts/README.md) are distributed under the SIL Open Font License 1.1. [Read the full license](LICENSE).
 
 ## Development Transparency
 

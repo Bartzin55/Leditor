@@ -31,6 +31,10 @@ class Minimap : public QWidget {
     QImage texture;
     bool dirty = true;
     int tabWidth = 0;
+    size_t syntaxIndex = 0;
+    QColor paper;
+    QTimer restyle;
+    void finishStyles();
     QMetaObject::Connection changed,scrolled;
     void rebuild();
 protected:

@@ -4,4 +4,4 @@ version = 3
 
 [[package]]
 name = "leditor"
-version = "0.9.0-alpha"
+version = "0.10.0-alpha"

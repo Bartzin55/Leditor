@@ -7,12 +7,13 @@
 
 struct Sci {
     const void *widget;
-    void (*read)(const void *,intptr_t,intptr_t,char *);
+    void (*read)(const void *,intptr_t,intptr_t,char *,bool);
     intptr_t (*send)(const void *,unsigned,intptr_t,intptr_t);
 };
 inline Sci engine(const QsciScintilla &area) {
-    return {&area, [](const void *p,intptr_t start,intptr_t end,char *out) {
-        static_cast<const QsciScintilla *>(p)->SendScintilla(QsciScintilla::SCI_GETTEXTRANGE,
+    return {&area, [](const void *p,intptr_t start,intptr_t end,char *out,bool styled) {
+        static_cast<const QsciScintilla *>(p)->SendScintilla(
+            styled ? QsciScintilla::SCI_GETSTYLEDTEXT : QsciScintilla::SCI_GETTEXTRANGE,
             static_cast<long>(start),static_cast<long>(end),out);
     }, [](const void *p,unsigned msg,intptr_t w,intptr_t l)->intptr_t {
         return static_cast<const QsciScintilla *>(p)->SendScintilla(msg,

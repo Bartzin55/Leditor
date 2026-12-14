@@ -166,6 +166,7 @@ void TextArea::syntax(size_t index) {
     setMarginsFont(font());
     QsciStyle(ActiveNumberStyle, QString(), QColor(theme.gold), QColor(theme.margin), font()).apply(this);
     colors(theme);
+    editorFont(selectedFamily);
     setPercent(zoomPercent);
     if (rulerColumn) ruler(true, rulerColumn);
     SendScintilla(SCI_COLOURISE, 0UL, -1L);

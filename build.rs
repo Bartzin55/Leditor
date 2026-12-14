@@ -46,6 +46,7 @@ fn main() {
     for source in [
         "window",
         "menus",
+        "fonts",
         "persistence",
         "folders",
         "explorer_window",

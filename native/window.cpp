@@ -27,6 +27,7 @@ Window::Window(void *state, Dispatch dispatch, Language &language) : state(state
     stack = new QStackedWidget(this);
     stack->setContentsMargins(4, 2, 4, 4);
     auto *central = new QWidget;
+    central->setObjectName("workspace");
     auto *layout = new QVBoxLayout(central);
     layout->setContentsMargins(4, 0, 4, 3);
     layout->setSpacing(1);
@@ -42,6 +43,7 @@ Window::Window(void *state, Dispatch dispatch, Language &language) : state(state
     row->addWidget(plus);
     row->addStretch();
     auto *split = new QSplitter;
+    split->setObjectName("explorerSplit");
     panel = new QWidget;
     panel->setObjectName("explorerPanel");
     auto *sidebar = new QVBoxLayout(panel);
@@ -90,6 +92,7 @@ Window::Window(void *state, Dispatch dispatch, Language &language) : state(state
         return false;
     };
     auto *documents = new QWidget;
+    documents->setObjectName("documents");
     auto *docLayout = new QVBoxLayout(documents);
     docLayout->setContentsMargins(0,0,0,0); docLayout->setSpacing(0);
     docLayout->addLayout(row);
@@ -110,7 +113,10 @@ Window::Window(void *state, Dispatch dispatch, Language &language) : state(state
     footer = new Footer;
     layout->addWidget(footer);
     setCentralWidget(central);
+    editorFamily = prefs.value("view/font").toString();
     createMenus();
+    if (!fonts.installed())
+        notice(Leditor::tr("Could not install the fonts in %1. Built-in fonts are still available.").arg(fonts.path()));
     connect(tabs, &QTabBar::currentChanged, this, [this] { activate(); });
     tabs->setContextMenuPolicy(Qt::CustomContextMenu);
     connect(tabs, &QTabBar::customContextMenuRequested, this, [this](QPoint pos) { tabMenu(pos); });
@@ -209,6 +215,7 @@ void Window::addDocument(QString path, Bytes bytes, int eol) {
     auto *area = new TextArea;
     area->setObjectName("editor");
     area->colors(Theme::forDark(darkTheme));
+    area->editorFont(editorFamily);
     area->toggleFind = [this]{ toggleFind(); };
     area->toggleLine = [this]{ toggleLine(); };
     area->toggleExplorer = [this]{ setExplorer(panel->isHidden()); };

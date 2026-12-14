@@ -82,6 +82,15 @@ bool LineBar::eventFilter(QObject *obj,QEvent *event) {
 }
 
 Minimap::Minimap() {
+    restyle.setSingleShot(true);
+    restyle.setInterval(150);
+    connect(&restyle, &QTimer::timeout, this, [this] {
+        if (isVisible() && editor && editor->syntaxIndex) {
+            finishStyles();
+            dirty = true;
+            update();
+        }
+    });
     setObjectName("minimap");
     setFixedWidth(86);
     setCursor(Qt::PointingHandCursor);
@@ -91,15 +100,40 @@ Minimap::Minimap() {
 void Minimap::attach(TextArea *area) {
     if (area && area->nonText()) area=nullptr;
     if (editor==area) return;
+    restyle.stop();
     disconnect(changed); disconnect(scrolled);
     editor=area; dirty=true; update();
     if (!editor) return;
-    changed=connect(area,&QsciScintilla::textChanged,this,[this]{ dirty=true; update(); });
+    changed=connect(area,&QsciScintilla::textChanged,this,[this]{
+        // Wait for a pause in typing before styling a large off-screen tail.
+        if (isVisible() && editor->syntaxIndex) restyle.start();
+        dirty=true;
+        update();
+    });
     scrolled=connect(area,&QsciScintilla::SCN_UPDATEUI,this,[this](int){ update(); });
+}
+void Minimap::finishStyles() {
+    using S = QsciScintilla;
+    const long first = editor->SendScintilla(S::SCI_GETENDSTYLED);
+    if (first < editor->length()) editor->SendScintilla(S::SCI_COLOURISE, first, -1L);
 }
 void Minimap::rebuild() {
     texture=QImage(size(),QImage::Format_Indexed8);
     if (texture.isNull()) return;
+    using S = QsciScintilla;
+    syntaxIndex = editor->syntaxIndex;
+    paper = QColor(editor->theme.paper);
+    QVector<QRgb> palette(256, QColor(editor->theme.muted).rgb());
+    palette[0] = QColor(editor->theme.margin).rgb();
+    if (syntaxIndex) {
+        // The minimap also samples lines below Scintilla's painted viewport.
+        if (!restyle.isActive()) finishStyles();
+        for (int i = 0; i < 255; ++i) {
+            const auto color = editor->SendScintilla(S::SCI_STYLEGETFORE, i);
+            palette[i+1] = qRgb(color & 255, (color >> 8) & 255, (color >> 16) & 255);
+        }
+    }
+    texture.setColorTable(palette);
     QByteArray cells(width()*height(),0);
     ed_map_draw(engine(*editor),reinterpret_cast<uint8_t *>(cells.data()),width(),height());
     for (int y=0;y<height();++y)
@@ -109,9 +143,9 @@ void Minimap::rebuild() {
 void Minimap::paintEvent(QPaintEvent *) {
     QPainter p(this);
     if (!editor) { p.fillRect(rect(),palette().base()); return; }
-    if (dirty || texture.size()!=size() || tabWidth!=editor->tabWidth()) rebuild();
     const auto &t=editor->theme;
-    texture.setColorTable({QColor(t.margin).rgb(),QColor(t.muted).rgb()});
+    if (dirty || texture.size()!=size() || tabWidth!=editor->tabWidth() ||
+        syntaxIndex!=editor->syntaxIndex || paper!=QColor(t.paper)) rebuild();
     p.drawImage(0,0,texture);
     using S=QsciScintilla;
     const int count=editor->lines();

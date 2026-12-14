@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.10.0-alpha — 2026-12-12
+
+- **Exibir → Fontes** oferece a fonte monoespaçada do sistema e dez famílias abertas em ordem alfabética. A escolha persiste entre sessões e afeta somente o texto das abas de edição.
+- O Leditor inclui as fontes e as licenças no executável. O menu reconhece arquivos TTF e OTF adicionados à pasta de fontes do usuário. A seleção de uma fonte incompatível exibe um aviso e mantém a fonte anterior.
+- **Minimapa** com as cores do destaque de sintaxe da aba e do tema atuais. Texto simples mantém a representação monocromática.
+- Ajustes no tema claro para o separador entre o explorador e o editor e o espaço entre a primeira aba e o botão + no Windows.
+- Versão em Sobre, catálogos em inglês, português brasileiro e espanhol, documentação e testes atualizados. Os atalhos de teclado permanecem os mesmos.
+
 ## 0.9.0-alpha — 2026-12-12
 
 - **Destaque de sintaxe** em Exibir, com detecção por nome e extensão, seleção manual por aba e cores para os temas claro e escuro. O modo Texto simples vem primeiro. Os demais modos do QScintilla aparecem em ordem alfabética.

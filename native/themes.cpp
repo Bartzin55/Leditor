@@ -56,6 +56,8 @@ void Window::applyTheme() {
     setPalette(p);
     QString css = QStringLiteral(
         "QMainWindow#leditor,QMenuBar,QMenu,QDialog,QMessageBox,QInputDialog {background:@window;color:@ink;}"
+        "#workspace,#documents,#explorerSplit,QSplitter#explorerSplit::handle,"
+        "QTabBar#documentTabs {background:@window;border:0;}"
         "QMenu QLabel,QDialog QLabel,QCheckBox {color:@ink;}"
         "QTabBar {color:@ink;} QTabBar::tab {background:@margin;border:1px solid @border;padding:3px 6px;}"
         "QTabBar::tab:selected {background:@button;}"

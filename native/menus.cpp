@@ -11,6 +11,13 @@
 #include <QTableWidget>
 #include <QWidgetAction>
 
+static const QString radioMenuStyle = QStringLiteral(
+        "QMenu { menu-scrollable: 1; }"
+        "QMenu::indicator:exclusive {width:8px;height:8px;border-radius:5px;"
+        "border:1px solid #868e98;background:transparent;}"
+        "QMenu::indicator:exclusive:checked {background:#50adf8;border:1px solid #427caa;}"
+        "QMenu::indicator:exclusive:checked:selected {background:white;border-color:white;}");
+
 void Window::changeLanguage(const QString &code) {
     if (language.code == code) return;
     prefs.setValue("ui/language", code);
@@ -83,6 +90,7 @@ void Window::createMenus() {
                 static_cast<TextArea *>(stack->widget(i))->configure(numbers->isChecked(), wrap->isChecked());
         });
     }
+    fontOptions(view);
     syntaxOptions(view);
     viewingOptions(view);
     auto *other = menuBar()->addMenu(Leditor::tr("&Other"));
@@ -377,12 +385,7 @@ void Window::detectSyntax(TextArea *area) {
 
 void Window::syntaxOptions(QMenu *view) {
     syntaxMenu = view->addMenu(Leditor::tr("Syntax Highlighting"));
-    syntaxMenu->setStyleSheet(
-        "QMenu { menu-scrollable: 1; }"
-        "QMenu::indicator:exclusive {width:8px;height:8px;border-radius:5px;"
-        "border:1px solid #868e98;background:transparent;}"
-        "QMenu::indicator:exclusive:checked {background:#50adf8;border:1px solid #427caa;}"
-        "QMenu::indicator:exclusive:checked:selected {background:white;border-color:white;}");
+    syntaxMenu->setStyleSheet(radioMenuStyle);
     detect = setting(syntaxMenu, Leditor::tr("Detect language"), "view/detectLanguage", true);
     syntaxMenu->addSeparator();
     modes = new QActionGroup(syntaxMenu);
@@ -430,4 +433,54 @@ void Window::syntaxOptions(QMenu *view) {
     };
     connect(column, &QSpinBox::valueChanged, this, apply);
     connect(edge, &QAction::toggled, this, apply);
+}
+
+void Window::applyFont(const QString &family) {
+    editorFamily = family;
+    prefs.setValue("view/font", family);
+    for (int i = 0; i < stack->count(); ++i)
+        static_cast<TextArea *>(stack->widget(i))->editorFont(family);
+}
+
+void Window::fontOptions(QMenu *view) {
+    auto *menu = view->addMenu(Leditor::tr("Fonts"));
+    menu->setObjectName("fontMenu");
+    menu->setStyleSheet(radioMenuStyle);
+    auto *group = new QActionGroup(menu);
+    auto warn = [this](const QString &name) {
+        notice(Leditor::tr("Leditor cannot use “%1”. Please choose another monospaced TTF or OTF font.").arg(name));
+    };
+    auto populate = [this,menu,group,warn] {
+        if (!fonts.supports(editorFamily)) {
+            warn(editorFamily);
+            applyFont({});
+        }
+        menu->clear();
+        auto add = [&](const QString &family) {
+            auto *action = menu->addAction(family.isEmpty() ? Leditor::tr("System Default")
+                                                           : QString(family).replace("&", "&&"));
+            group->addAction(action);
+            action->setCheckable(true);
+            action->setData(family);
+            action->setChecked(family == editorFamily);
+        };
+        add({});
+        menu->addSeparator();
+        for (const auto &name : fonts.families()) add(name);
+    };
+    populate();
+    connect(menu, &QMenu::aboutToShow, this, [this,populate] {
+        fonts.refresh();
+        populate();
+    });
+    connect(group, &QActionGroup::triggered, this, [this,group,warn](QAction *action) {
+        const QString name = action->data().toString();
+        if (fonts.supports(name)) {
+            applyFont(name);
+            return;
+        }
+        for (auto *option : group->actions())
+            if (option->data().toString() == editorFamily) option->setChecked(true);
+        warn(name);
+    });
 }

@@ -605,5 +605,51 @@
             <source>Could not install the fonts in %1. Built-in fonts are still available.</source>
             <translation>Could not install the fonts in %1. Built-in fonts are still available.</translation>
         </message>
+        <message>
+            <source>&amp;Window</source>
+            <translation>&amp;Window</translation>
+        </message>
+        <message>
+            <source>Next tab</source>
+            <translation>Next tab</translation>
+        </message>
+        <message>
+            <source>Previous tab</source>
+            <translation>Previous tab</translation>
+        </message>
+        <message>
+            <source>&amp;Terminal</source>
+            <translation>&amp;Terminal</translation>
+        </message>
+        <message>
+            <source>Open new terminal</source>
+            <translation>Open new terminal</translation>
+        </message>
+        <message>
+            <source>Close terminal</source>
+            <translation>Close terminal</translation>
+        </message>
+        <message>
+            <source>Show terminal area</source>
+            <translation>Show terminal area</translation>
+        </message>
+        <message>
+            <source>Copy terminal selection</source>
+            <translation>Copy terminal selection</translation>
+        </message>
+        <message>
+            <source>Paste into terminal</source>
+            <translation>Paste into terminal</translation>
+        </message>
+        <message>
+            <source>Could not open the terminal in %1.
+%2</source>
+            <translation>Could not open the terminal in %1.
+%2</translation>
+        </message>
+        <message>
+            <source>Closing the terminal will interrupt running processes. Continue?</source>
+            <translation>Closing the terminal will interrupt running processes. Continue?</translation>
+        </message>
     </context>
 </TS>

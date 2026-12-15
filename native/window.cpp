@@ -100,9 +100,31 @@ Window::Window(void *state, Dispatch dispatch, Language &language) : state(state
     editorRow->setSpacing(0);
     minimap = new Minimap;
     editorRow->addWidget(stack,1); editorRow->addWidget(minimap);
-    docLayout->addLayout(editorRow,1);
-    findBar = new FindBar; docLayout->addWidget(findBar);
-    lineBar = new LineBar; docLayout->addWidget(lineBar);
+    auto *vertical = new QSplitter(Qt::Vertical);
+    vertical->setObjectName("terminalSplit");
+    vertical->setChildrenCollapsible(false);
+    vertical->setHandleWidth(5);
+    auto *editor = new QWidget;
+    auto *editLayout = new QVBoxLayout(editor);
+    editLayout->setContentsMargins(0,0,0,0);
+    editLayout->setSpacing(0);
+    editLayout->addLayout(editorRow,1);
+    findBar = new FindBar; editLayout->addWidget(findBar);
+    lineBar = new LineBar; editLayout->addWidget(lineBar);
+    terminal = new TerminalPanel;
+    terminal->directory = [this] {
+        return folders->currentIndex() < 0 ? QDir::homePath() : folders->tabToolTip(folders->currentIndex());
+    };
+    terminal->visibilityChanged = [this](bool shown) {
+        showTerminal->setChecked(shown);
+        closeTerminal->setEnabled(shown);
+        if (!shown && text) text->setFocus();
+    };
+    vertical->addWidget(editor);
+    vertical->addWidget(terminal);
+    vertical->setSizes({380,150});
+    vertical->setStretchFactor(0,1);
+    docLayout->addWidget(vertical,1);
     split->addWidget(panel); split->addWidget(documents);
     split->setChildrenCollapsible(false); split->setStretchFactor(1,1); split->setSizes({220,780});
     layout->addWidget(split);
@@ -318,7 +340,7 @@ void Window::onTab(TextArea *target, Action action) {
 }
 
 void Window::closeEvent(QCloseEvent *event) {
-    if (busy) { event->ignore(); return; }
+    if (busy || !terminal->confirmExit()) { event->ignore(); return; }
     checkPaths();
     if (restore->isChecked() && session.owned()) {
         checkpointTimer.stop();

@@ -25,9 +25,63 @@ bool install(const QString &path, Bytes data) {
     return true;
 }
 
+bool uniformWidths(const QRawFont &raw) {
+    if (!raw.isValid()) return false;
+    QString sample;
+    for (int c = 32; c < 127; ++c)
+        if (raw.supportsCharacter(c)) sample.append(QChar(c));
+    if (sample.size() < 3) return false;
+    const auto widths = raw.advancesForGlyphIndexes(raw.glyphIndexesForString(sample));
+    if (widths.isEmpty() || widths.front().x() <= 0) return false;
+    for (const auto &advance : widths)
+        if (qAbs(advance.x() - widths.front().x()) > 0.05) return false;
+    return true;
+}
+
 bool fontFile(const QString &filename) {
     return filename.endsWith(".ttf", Qt::CaseInsensitive) || filename.endsWith(".otf", Qt::CaseInsensitive);
 }
+}
+
+// FixedFont can resolve to the desktop's proportional UI font. Ask the
+// platform for its generic monospace face, then pin a verified real family
+// so that Scintilla can recreate it from the family name alone.
+QFont systemMonospace() {
+    static const auto resolved = [] {
+        QFont base = QFontDatabase::systemFont(QFontDatabase::FixedFont);
+        QStringList choices;
+#ifdef Q_OS_LINUX
+        choices << QStringLiteral("monospace");
+#endif
+        choices << base.family() << QStringLiteral("JetBrains Mono");
+        for (const auto &name : choices) {
+            QFont probe(name);
+            probe.setPixelSize(64);
+            probe.setHintingPreference(QFont::PreferNoHinting);
+            const auto raw = QRawFont::fromFont(probe);
+            if (!uniformWidths(raw)) continue;
+            probe.setFamily(raw.familyName());
+            if (!uniformWidths(QRawFont::fromFont(probe))) continue;
+            base.setFamily(raw.familyName());
+            base.setStyleName({});
+            return base;
+        }
+        // The on-disk font may have been replaced or damaged.
+        for (size_t i = 0; ; ++i) {
+            const auto asset = ed_font_asset(i);
+            if (!asset.name.len) break;
+            auto bytes = QByteArray::fromRawData(reinterpret_cast<const char *>(asset.data.data), asset.data.len);
+            if (!uniformWidths(QRawFont(bytes,64,QFont::PreferNoHinting))) continue;
+            const auto id = QFontDatabase::addApplicationFontFromData(bytes);
+            if (id < 0) continue;
+            base.setFamily(QFontDatabase::applicationFontFamilies(id).first());
+            return base;
+        }
+        base.setStyleHint(QFont::Monospace);
+        base.setFixedPitch(true);
+        return base;
+    }();
+    return resolved;
 }
 
 FontCatalog::FontCatalog() :
@@ -52,15 +106,7 @@ FontCatalog::Face FontCatalog::load(const QByteArray &bytes) {
     // Some monospaced fonts lack a fixed-pitch flag. Check the actual file
     // before registration so a system fallback cannot disguise bad input.
     QRawFont raw(bytes, 64, QFont::PreferNoHinting);
-    if (!raw.isValid()) return face;
-    QString sample;
-    for (int c = 32; c < 127; ++c)
-        if (raw.supportsCharacter(c)) sample.append(QChar(c));
-    if (sample.size() < 3) return face;
-    const auto widths = raw.advancesForGlyphIndexes(raw.glyphIndexesForString(sample));
-    if (widths.isEmpty() || widths.front().x() <= 0) return face;
-    for (const auto &advance : widths)
-        if (qAbs(advance.x() - widths.front().x()) > 0.05) return face;
+    if (!uniformWidths(raw)) return face;
     face.id = QFontDatabase::addApplicationFontFromData(bytes);
     if (face.id >= 0) face.family = QFontDatabase::applicationFontFamilies(face.id).value(0);
     return face;

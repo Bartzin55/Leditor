@@ -23,6 +23,11 @@ int main(int argc, char **argv) {
     };
     const auto margin = face(QsciScintilla::STYLE_LINENUMBER);
     const auto initial = face(0);
+    auto equalWidths = [&] {
+        return editor.SendScintilla(QsciScintilla::SCI_TEXTWIDTH, 0UL, "iiiiiiiiii") ==
+               editor.SendScintilla(QsciScintilla::SCI_TEXTWIDTH, 0UL, "WWWWWWWWWW");
+    };
+    assert(initial == systemMonospace().family() && equalWidths());
     editor.setText("fn main() {}");
     editor.setSelection(0,3,0,7);
     editor.setPercent(145);
@@ -35,7 +40,7 @@ int main(int argc, char **argv) {
         editor.syntax(0);
     }
     editor.editorFont({});
-    assert(face(0)==initial);
+    assert(face(0)==initial && equalWidths());
     // Use a stand-in for a dropped corrupt file and verify that it is untouched.
     QFile bad(dir.filePath("broken.OTF"));
     assert(bad.open(QIODevice::WriteOnly));

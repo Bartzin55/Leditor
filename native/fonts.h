@@ -2,8 +2,11 @@
 #pragma once
 #include <QDateTime>
 #include <QDir>
+#include <QFont>
 #include <QMap>
 #include <QStringList>
+
+QFont systemMonospace();
 
 class FontCatalog {
     struct Face {

@@ -5,6 +5,7 @@ mod engine;
 mod explorer;
 mod file_kind;
 mod session;
+mod terminal;
 mod ui;
 
 use document::{Loaded, OpenError};

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 #include "footer.h"
+#include "terminal.h"
 #include "fonts.h"
 #include "find_bar.h"
 #include "navigation.h"
@@ -77,6 +78,9 @@ private:
     void fontOptions(QMenu *view);
     void applyFont(const QString &family);
     Footer *footer;
+    TerminalPanel *terminal;
+    QAction *showTerminal, *closeTerminal;
+    QList<QAction *> workspaceKeys;
     FindBar *findBar;
     LineBar *lineBar;
     Minimap *minimap;

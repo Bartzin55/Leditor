@@ -1,9 +1,10 @@
-# Leditor 0.10.0-alpha
+# Leditor 0.11.0-alpha
 
 **A lightweight, offline text editor for Linux and Windows.**
 
 Open a file or an entire folder, jump straight to the line you need, and keep several documents open without losing your place. Leditor gives you a clean workspace for notes, configuration files, source code, and everyday UTF-8 text editing.
 
+- **Run commands where you work.** Press `Ctrl+J` to bring up a shell in your project folder. Keep a build running in one tab, use another for Git, and hide the whole panel when you need more space.
 - **Read code in color.** Leditor recognizes source files by name or extension. Choose a different language for any tab in **View → Syntax Highlighting**. Switch off **Detect language** to open new documents as plain text.
 - **Preview images alongside your work.** Open a PNG or JPEG from **File** or the explorer. The read-only preview gives the whole tab to the image. Use the View menu, `Ctrl++`, `Ctrl+-`, `Ctrl+=`, or `Ctrl` and the mouse wheel to zoom.
 - **Keep your files within reach.** Browse multiple folders in the built-in file explorer and drag tabs to organize your workspace. Each tab remembers its cursor position, selection, and undo history while it’s open.
@@ -14,9 +15,30 @@ Open a file or an entire folder, jump straight to the line you need, and keep se
 
 Leditor runs offline and preserves existing UTF-8 byte order marks and line endings, including mixed line endings within the same file.
 
+## Integrated terminal
+
+The **Terminal** menu sits beside **Window**. Each new shell starts in the active folder in the explorer, even when the sidebar is hidden. With no folder open it starts in your home directory. Changing folders leaves existing terminals in place.
+
+Drag the divider above the terminal to resize it. Find and replace and Go to line open between the document and the terminal. Hiding the panel preserves tabs, scrollback and running processes until you close them or quit Leditor. Terminal sessions are local to the running app and are never replayed on startup.
+
+| Shortcut | Action |
+| --- | --- |
+| `Ctrl+J` | Show or hide the panel. Create a shell if there are no tabs. |
+| `Ctrl+T` | Open a new terminal tab. |
+| `Alt+Del` | Close the active terminal while the panel is visible. |
+| `Ctrl+Shift+C` / `Ctrl+Shift+V` | Copy the terminal selection or paste into the shell. |
+| `Ctrl+Tab` / `Ctrl+Shift+Tab` | Switch to the next or previous document in tab order. |
+| `Ctrl+Shift+O` / `Ctrl+Shift+W` / `Ctrl+Shift+N` | Open, close or create a folder. |
+
+The [Alacritty terminal core](https://github.com/alacritty/alacritty) runs an interactive shell using a PTY on Linux and ConPTY on Windows. Linux uses `$SHELL` or the account shell. Windows uses an absolute executable path from `SHELL` when available, otherwise `ComSpec` (usually `cmd.exe`). Your shell loads its usual interactive startup files. ANSI colors and Unicode are supported. Custom prompt icons require installed fonts with the corresponding glyphs.
+
+A green dot marks a detected child process or an application using the alternate screen. Leditor asks before closing an active job, including when quitting with the panel hidden. Commands implemented inside the shell and detached processes may not be detected. In the terminal, `Ctrl+C` goes to the running program.
+
 ## Editor fonts
 
 **View → Fonts** starts with **System Default**, the operating system’s monospaced font. Choose from ten [bundled open-source families](assets/fonts/README.md), including Fira Code, JetBrains Mono, and Source Code Pro. Your choice applies to the text in every editor tab and persists across launches. Menus, line numbers, tabs, and the status bar keep their original fonts.
+
+On Linux, Leditor resolves the generic `monospace` family and checks the actual glyph widths. If the desktop supplies a proportional face, Leditor looks for a verified fixed-width alternative, including the bundled fonts.
 
 To add a font, launch Leditor once, then copy a monospaced `.ttf` or `.otf` file into the appropriate folder.
 
@@ -43,7 +65,7 @@ Extract the ZIP archive and open a terminal in the directory containing `Cargo.t
 cargo run
 ```
 
-Cargo builds the Rust controller and the C++17 bridge to Qt 6 and QScintilla 2. The project uses no external crates and can also be built and run with `cargo run --locked --offline`. Use QScintilla 2.14.1 for Qt 6 or a compatible release. The Qt and QScintilla shared libraries and the Qt platform plugin must be installed on the machine running the editor. Include Qt’s JPEG image plugin (`imageformats/qjpeg.dll` on Windows or `imageformats/libqjpeg.so` on Linux) when distributing the application.
+Cargo builds the Rust controller and the C++17 bridge to Qt 6 and QScintilla 2. Use Rust 1.85 or newer. The first build downloads the locked terminal dependencies. To prepare for offline builds, run `cargo fetch --locked` once while online, then use `cargo run --locked --offline`. Use QScintilla 2.14.1 for Qt 6 or a compatible release. The Qt and QScintilla shared libraries and the Qt platform plugin must be installed on the machine running the editor. Include Qt’s JPEG image plugin (`imageformats/qjpeg.dll` on Windows or `imageformats/libqjpeg.so` on Linux) when distributing the application.
 
 ### Arch Linux
 
@@ -64,7 +86,7 @@ cargo run
 
 ### Windows x64
 
-Open the **MSYS2 UCRT64** terminal and make sure your MSYS2 packages are up to date. Install Rust, the C++ compiler, and the Qt libraries from the same environment:
+Use Windows 10 version 1809 or newer with ConPTY support. Open the **MSYS2 UCRT64** terminal and make sure your MSYS2 packages are up to date. Install Rust, the C++ compiler, and the Qt libraries from the same environment:
 
 ```sh
 pacman -S --needed mingw-w64-ucrt-x86_64-rust mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-qt6-base mingw-w64-ucrt-x86_64-qscintilla-qt6
@@ -76,11 +98,11 @@ The build uses `qmake6 -query` to locate Qt headers and libraries. For a custom 
 
 ## Tests
 
-Run `cargo test --locked --offline` for the Rust tests. On Linux, run `sh tests/native-checks.sh` from the project root to exercise the Qt and QScintilla integration offscreen, including font loading, syntax colors in the minimap, indentation, the ruler, and image previews.
+Run `cargo test --locked --offline` after fetching dependencies. The Linux tests include a local PTY, job detection, resizing and text selection. On Linux, run `sh tests/native-checks.sh` from the project root to exercise the Qt and QScintilla integration offscreen, including font loading, syntax colors in the minimap, indentation, the ruler, and image previews.
 
 ## License
 
-Leditor is licensed under the **GNU General Public License v3.0 or later (GPL-3.0-or-later)**. Qt and QScintilla retain their own licenses. The [bundled fonts](assets/fonts/README.md) are distributed under the SIL Open Font License 1.1. [Read the full license](LICENSE).
+Leditor is licensed under the **GNU General Public License v3.0 or later (GPL-3.0-or-later)**. Qt, QScintilla and the Rust crates listed in `Cargo.lock` retain their own licenses. The [bundled fonts](assets/fonts/README.md) are distributed under the SIL Open Font License 1.1. [Read the full license](LICENSE).
 
 ## Development Transparency
 

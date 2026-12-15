@@ -14,7 +14,7 @@
 #include <Qsci/qsciscintilla.h>
 #include <QEvent>
 #include <QKeyEvent>
-#include <QFontDatabase>
+#include "fonts.h"
 #include <QTimer>
 #include <Qsci/qscistyle.h>
 #include <QLabel>
@@ -53,7 +53,7 @@ public:
         // A resize or completed wrap layout can reveal rows without a cursor event.
         connect(this, &QsciScintillaBase::SCN_PAINTED, this, [this] { updateNumbers(); });
         setWrapMode(WrapNone);
-        setFont(QFontDatabase::systemFont(QFontDatabase::FixedFont));
+        setFont(systemMonospace());
         setCaretLineVisible(true);
         SendScintilla(SCI_SETCARETLINEVISIBLEALWAYS, 1);
         const QFont marginFont = font();
@@ -118,7 +118,7 @@ public:
         selectedFamily = family;
         // Target Scintilla's text styles only. Keep the margin, widgets and
         // UI font unchanged, along with zoom, colors and lexer emphasis.
-        const auto face = (family.isEmpty() ? font().family() : family).toUtf8();
+        const auto face = (family.isEmpty() ? systemMonospace().family() : family).toUtf8();
         for (int style = 0; style < ActiveNumberStyle; ++style) {
             if (style != STYLE_LINENUMBER)
                 SendScintilla(SCI_STYLESETFONT, style, face.constData());

@@ -605,5 +605,51 @@
             <source>Could not install the fonts in %1. Built-in fonts are still available.</source>
             <translation>Não foi possível instalar as fontes em %1. As fontes incluídas continuam disponíveis.</translation>
         </message>
+        <message>
+            <source>&amp;Window</source>
+            <translation>&amp;Janela</translation>
+        </message>
+        <message>
+            <source>Next tab</source>
+            <translation>Próxima aba</translation>
+        </message>
+        <message>
+            <source>Previous tab</source>
+            <translation>Aba anterior</translation>
+        </message>
+        <message>
+            <source>&amp;Terminal</source>
+            <translation>&amp;Terminal</translation>
+        </message>
+        <message>
+            <source>Open new terminal</source>
+            <translation>Abrir novo terminal</translation>
+        </message>
+        <message>
+            <source>Close terminal</source>
+            <translation>Fechar terminal</translation>
+        </message>
+        <message>
+            <source>Show terminal area</source>
+            <translation>Mostrar área do terminal</translation>
+        </message>
+        <message>
+            <source>Copy terminal selection</source>
+            <translation>Copiar seleção do terminal</translation>
+        </message>
+        <message>
+            <source>Paste into terminal</source>
+            <translation>Colar no terminal</translation>
+        </message>
+        <message>
+            <source>Could not open the terminal in %1.
+%2</source>
+            <translation>Não foi possível abrir o terminal em %1.
+%2</translation>
+        </message>
+        <message>
+            <source>Closing the terminal will interrupt running processes. Continue?</source>
+            <translation>Fechar o terminal interromperá os processos em execução. Continuar?</translation>
+        </message>
     </context>
 </TS>

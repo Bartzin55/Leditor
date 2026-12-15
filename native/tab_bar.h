@@ -85,8 +85,8 @@ protected:
         dragging = false;
     }
     bool event(QEvent *event) override {
-        if (event->type() == QEvent::HoverMove || event->type() == QEvent::Enter ||
-            event->type() == QEvent::Leave) {
+        if (isMovable() && (event->type() == QEvent::HoverMove || event->type() == QEvent::Enter ||
+            event->type() == QEvent::Leave)) {
             int hit = event->type() == QEvent::Leave ? -1 : tabAt(mapFromGlobal(QCursor::pos()));
             for (int i = 0; i < count(); ++i)
                 if (auto *box = tabButton(i, RightSide))

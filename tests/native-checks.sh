@@ -12,9 +12,8 @@ rustc --edition=2021 --crate-type staticlib --crate-name leditor_engine \
     src/engine/mod.rs -o "$out/libengine.a"
 export XDG_DATA_HOME="$out/data"
 for test in fonts features editor_checks explorer_files find_replace navigation; do
-    set -- "tests/$test.cpp" native/syntax.cpp
+    set -- "tests/$test.cpp" native/syntax.cpp native/fonts.cpp
     case "$test" in
-        fonts) set -- "$@" native/fonts.cpp ;;
         find_replace) set -- "$@" native/find_bar.cpp ;;
         navigation) set -- "$@" native/navigation.cpp ;;
     esac

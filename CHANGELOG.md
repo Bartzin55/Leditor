@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.11.0-alpha — 2026-12-14
+
+- Terminal integrado com abas independentes, painel redimensionável, histórico, cores ANSI e ícones Unicode. Cada aba inicia o shell interativo na pasta ativa do explorador ou na pasta pessoal.
+- `Ctrl+J` alterna o painel sem encerrar as sessões. `Ctrl+T` abre um terminal e `Alt+Del` fecha a aba de terminal ativa com o painel visível. `Ctrl+Shift+C` e `Ctrl+Shift+V` copiam e colam no terminal.
+- Indicador verde para processos detectados e confirmação antes de interrompê-los ao fechar a aba ou sair do Leditor. Localizar e substituir e Ir para linha ficam entre o editor e o painel.
+- Menu Janela com navegação entre abas de documentos por `Ctrl+Tab` e `Ctrl+Shift+Tab`. No menu Arquivo, `Ctrl+Shift+O`, `Ctrl+Shift+W` e `Ctrl+Shift+N` abrem, fecham e criam pastas.
+- Correção da fonte padrão no Linux. O editor resolve a família monoespaçada e verifica a largura dos glifos antes de aplicar o nome ao QScintilla.
+- Motor de terminal em Rust com `alacritty_terminal` e detecção de processos no Windows via `windows-sys`. A compilação requer Rust 1.85 ou posterior.
+- Versão em Sobre, ajuda de atalhos, documentação, testes e traduções em inglês, português brasileiro e espanhol atualizados.
+
 ## 0.10.0-alpha — 2026-12-12
 
 - **Exibir → Fontes** oferece a fonte monoespaçada do sistema e dez famílias abertas em ordem alfabética. A escolha persiste entre sessões e afeta somente o texto das abas de edição.

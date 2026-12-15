@@ -49,6 +49,11 @@ void Window::changeLanguage(const QString &code) {
 }
 
 void Window::createMenus() {
+    workspaceKeys.clear();
+    auto bind = [this](QAction *action, const char *keys) {
+        action->setShortcut(QKeySequence(QString::fromLatin1(keys)));
+        workspaceKeys.append(action);
+    };
     auto *file = menuBar()->addMenu(Leditor::tr("&File"));
     auto add = [&](QString label, QKeySequence key, Action action) {
         auto *item = file->addAction(label);
@@ -58,16 +63,19 @@ void Window::createMenus() {
     };
     add(Leditor::tr("&New file"), QKeySequence::New, Action::New);
     add(Leditor::tr("&Open file…"), QKeySequence::Open, Action::Open);
-    file->addAction(Leditor::tr("Open folder…"), this, [this] {
+    auto *openRoot = file->addAction(Leditor::tr("Open folder…"), this, [this] {
         const QString dir = QFileDialog::getExistingDirectory(this, Leditor::tr("Open folder"));
         if (!dir.isEmpty()) { folders->open(dir); setExplorer(true); }
     });
     closeRoot = file->addAction(Leditor::tr("Close folder"),this,[this]{folders->closeRoot(folders->currentIndex());});
     closeRoot->setEnabled(folders->count() > 0);
-    file->addAction(Leditor::tr("New folder…"),this,[this]{
+    auto *newRoot = file->addAction(Leditor::tr("New folder…"),this,[this]{
         const QString parent = QFileDialog::getExistingDirectory(this,Leditor::tr("Choose parent folder"));
         if (!parent.isEmpty()) { folders->createIn(parent,true,true); if (folders->count()) setExplorer(true); }
     });
+    bind(openRoot,"Ctrl+Shift+O");
+    bind(closeRoot,"Ctrl+Shift+W");
+    bind(newRoot,"Ctrl+Shift+N");
     closeFile = add(Leditor::tr("&Close file"), QKeySequence(QStringLiteral("Ctrl+W")), Action::Close);
     file->addSeparator();
     saveFile = add(Leditor::tr("&Save"), QKeySequence::Save, Action::Save);
@@ -93,6 +101,24 @@ void Window::createMenus() {
     fontOptions(view);
     syntaxOptions(view);
     viewingOptions(view);
+    auto *windowMenu = menuBar()->addMenu(Leditor::tr("&Window"));
+    auto cycle = [this](int delta) {
+        const int count = tabs->count();
+        if (count) tabs->setCurrentIndex((tabs->currentIndex()+delta+count)%count);
+        if (text) text->setFocus();
+    };
+    bind(windowMenu->addAction(Leditor::tr("Next tab"),this,[cycle]{ cycle(1); }),"Ctrl+Tab");
+    bind(windowMenu->addAction(Leditor::tr("Previous tab"),this,[cycle]{ cycle(-1); }),"Ctrl+Shift+Tab");
+    auto *term = menuBar()->addMenu(Leditor::tr("&Terminal"));
+    bind(term->addAction(Leditor::tr("Open new terminal"),terminal,&TerminalPanel::open),"Ctrl+T");
+    closeTerminal = term->addAction(Leditor::tr("Close terminal"),terminal,&TerminalPanel::closeCurrent);
+    bind(closeTerminal,"Alt+Del");
+    closeTerminal->setEnabled(!terminal->isHidden());
+    showTerminal = term->addAction(Leditor::tr("Show terminal area"),terminal,&TerminalPanel::toggle);
+    bind(showTerminal,"Ctrl+J");
+    showTerminal->setCheckable(true);
+    showTerminal->setChecked(!terminal->isHidden());
+    terminal->translate();
     auto *other = menuBar()->addMenu(Leditor::tr("&Other"));
     sessionOptions(other);
     themeOptions(other);
@@ -230,7 +256,7 @@ void Window::about() {
     auto *layout = new QVBoxLayout(&dialog);
     for (const auto &line : {QStringLiteral("Leditor"),
              Leditor::tr("Version: %1").arg(QApplication::applicationVersion()),
-             Leditor::tr("Release date: %1").arg(QLocale().toString(QDate(2026, 12, 12), QLocale::ShortFormat)),
+             Leditor::tr("Release date: %1").arg(QLocale().toString(QDate(2026, 12, 14), QLocale::ShortFormat)),
              Leditor::tr("GitHub:")}) {
         auto *label = new QLabel(line);
         label->setAlignment(Qt::AlignCenter);
@@ -279,6 +305,8 @@ void Window::shortcuts() {
         table->setItem(row, 0, new QTableWidgetItem(entry.first));
         table->setItem(row, 1, new QTableWidgetItem(entry.second));
     }
+    add(QKeySequence("Ctrl+Shift+C"),Leditor::tr("Copy terminal selection"));
+    add(QKeySequence("Ctrl+Shift+V"),Leditor::tr("Paste into terminal"));
     // Read the engine's active key map, including alternate bindings.
     QsciScintilla defaults;
     auto *engine = text ? static_cast<QsciScintilla *>(text) : &defaults;

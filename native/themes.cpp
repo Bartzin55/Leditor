@@ -30,6 +30,23 @@ void Window::startTheme() {
 bool Window::eventFilter(QObject *obj,QEvent *event) {
     if (obj == qApp && event->type() == QEvent::ApplicationPaletteChange)
         QTimer::singleShot(0,this,[this]{ applyTheme(); });
+    // QScintilla, tab widgets and the PTY claim shortcut overrides. Route
+    // only workspace commands through the same actions used by the menus.
+    if ((event->type()==QEvent::ShortcutOverride || event->type()==QEvent::KeyPress)
+            && obj==qApp->focusWidget() && qApp->focusWidget()->window()==this) {
+        auto *key = static_cast<QKeyEvent *>(event);
+        auto code = key->keyCombination();
+        if (key->key()==Qt::Key_Backtab)
+            code = QKeyCombination(key->modifiers() | Qt::ShiftModifier,Qt::Key_Tab);
+        for (auto *action : workspaceKeys) {
+            if (action->shortcut()[0]!=code) continue;
+            event->accept();
+            if (event->type()==QEvent::KeyPress && action->isEnabled()
+                    && (!key->isAutoRepeat() || key->key()==Qt::Key_Tab || key->key()==Qt::Key_Backtab))
+                action->trigger();
+            return true;
+        }
+    }
     return QMainWindow::eventFilter(obj,event);
 }
 
@@ -78,6 +95,9 @@ void Window::applyTheme() {
         "QTreeView::item:selected {background:@selection;color:white;}"
         "QsciScintilla#editor {border:1px solid @border;background:@paper;}"
         "#unsupportedSurface,#unsupportedSurface QLabel {background:@paper;color:@ink;font-weight:bold;}"
+        "QSplitter#terminalSplit::handle {background:@window;border-top:1px solid @border;}"
+        "QSplitter#terminalSplit::handle:hover {background:@accent;}"
+        "#terminalTabs #dirtyDot {color:#34b954;background:transparent;}"
         "#dirtyDot {color:@gold;background:transparent;} #footer QLabel {color:@muted;} #saveStatus {padding:0 3px;}"
         "#lineBar,#findBar {background:@window;border-top:1px solid @border;} #findBar QLabel {color:@ink;}"
         "#findBar QLabel[role=error] {color:@error;} #findBar QLabel[role=success] {color:@success;}"
@@ -94,6 +114,7 @@ void Window::applyTheme() {
         a->colors(t);
         if (a->unsupported) tabs->setTabTextColor(tabs->indexOfPage(a),QColor(t.error));
     }
+    terminal->setDark(dark);
     minimap->update(); lineBar->translate();
     updateFooter();
 }

@@ -81,9 +81,9 @@ public:
         grid->addWidget(metadata, 0, 2, Qt::AlignRight);
     }
     void refresh(TextArea &editor, bool saving) {
-        left->setVisible(!editor.image);
-        status->setVisible(!editor.image);
-        if (editor.image) {
+        left->setVisible(!editor.preview());
+        status->setVisible(!editor.preview());
+        if (editor.preview()) {
             metadata->setText(Leditor::tr("Zoom: %1%").arg(editor.zoomPercent));
             arrange();
             return;

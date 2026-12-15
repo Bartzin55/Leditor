@@ -45,8 +45,7 @@ public:
     std::function<void(QString, QString)> moveItem;
     explicit ExplorerTree(const QString &path) : files(new QFileSystemModel(this)), root(path) {
         files->setFilter(QDir::AllEntries | QDir::Hidden | QDir::System | QDir::NoDotAndDotDot);
-        static ExplorerIcons icons;
-        files->setIconProvider(&icons);
+        files->setIconProvider(&ExplorerIcons::shared());
         filter = new RootFilter(path, this);
         filter->setSourceModel(files);
         setModel(filter);

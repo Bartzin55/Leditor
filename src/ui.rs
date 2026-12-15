@@ -47,7 +47,7 @@ extern "C" {
     ) -> i32;
     fn ui_count(w: *mut c_void) -> i32;
     fn ui_path(w: *mut c_void) -> Bytes;
-    fn ui_binary(w: *mut c_void, path: Bytes);
+    fn ui_binary(w: *mut c_void, path: Bytes, pdf: bool);
     fn ui_needs_prompt(w: *mut c_void) -> bool;
     fn ui_confirm(w: *mut c_void) -> Choice;
     fn ui_choose(w: *mut c_void, save: bool, current: Bytes) -> Bytes;
@@ -77,8 +77,8 @@ impl View {
     pub fn path(&self) -> Option<String> {
         Self::owned_path(unsafe { ui_path(self.0) })
     }
-    pub fn show_binary(&mut self, path: &str) {
-        unsafe { ui_binary(self.0, path.into()) }
+    pub fn show_binary(&mut self, path: &str, pdf: bool) {
+        unsafe { ui_binary(self.0, path.into(), pdf) }
     }
     pub fn needs_prompt(&self) -> bool {
         unsafe { ui_needs_prompt(self.0) }
@@ -195,7 +195,7 @@ impl View {
     pub fn open_error(&mut self, error: &OpenError) {
         let (kind, detail) = match error {
             OpenError::Io(e) => (ErrorKind::Io, e.to_string()),
-            OpenError::InvalidUtf8 => (ErrorKind::InvalidUtf8, String::new()),
+            OpenError::InvalidUtf8 | OpenError::Pdf => (ErrorKind::InvalidUtf8, String::new()),
             OpenError::NotRegular => (ErrorKind::NotRegular, String::new()),
             OpenError::TooLarge => (ErrorKind::TooLarge, String::new()),
         };

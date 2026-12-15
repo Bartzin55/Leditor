@@ -36,7 +36,7 @@ void Window::changeLanguage(const QString &code) {
     plus->setToolTip(plus->accessibleName());
     for (int i = 0; i < tabs->count(); ++i) {
         auto *area = static_cast<TextArea *>(tabs->tabData(i).value<QWidget *>());
-        if (area->unsupported) area->unsupported->setText(Leditor::tr("Unsupported File format"));
+        if (area->unsupported) area->unsupported->setText(previewError(area->failedPdf));
         if (area->defaultTitle) {
             area->displayName = Leditor::tr("Untitled");
             tabs->setTabText(i, area->displayName);
@@ -256,7 +256,7 @@ void Window::about() {
     auto *layout = new QVBoxLayout(&dialog);
     for (const auto &line : {QStringLiteral("Leditor"),
              Leditor::tr("Version: %1").arg(QApplication::applicationVersion()),
-             Leditor::tr("Release date: %1").arg(QLocale().toString(QDate(2026, 12, 14), QLocale::ShortFormat)),
+             Leditor::tr("Release date: %1").arg(QLocale().toString(QDate(2026, 12, 15), QLocale::ShortFormat)),
              Leditor::tr("GitHub:")}) {
         auto *label = new QLabel(line);
         label->setAlignment(Qt::AlignCenter);
@@ -321,7 +321,11 @@ void Window::shortcuts() {
             QString(key) == "Ctrl+V" ? Leditor::tr("Paste") : QString(key) == "Delete" ? Leditor::tr("Delete") : Leditor::tr("Rename…");
         table->setItem(row,1,new QTableWidgetItem(Leditor::tr("File Explorer") + " · " + label));
     }
-    for (auto item : {qMakePair(QStringLiteral("Enter"),Leditor::tr("Go to the entered line")),
+    for (auto item : {qMakePair(QStringLiteral("Ctrl+C"),Leditor::tr("Copy selected PDF text")),
+                      qMakePair(QStringLiteral("↑ / ↓"),Leditor::tr("Select a suggestion")),
+                      qMakePair(QStringLiteral("Enter / Tab"),Leditor::tr("Accept a suggestion")),
+                      qMakePair(QStringLiteral("Esc"),Leditor::tr("Dismiss suggestions")),
+                      qMakePair(QStringLiteral("Enter"),Leditor::tr("Go to the entered line")),
                       qMakePair(QStringLiteral("↑ / ↓"),Leditor::tr("Search bar: switch fields")),
                       qMakePair(QStringLiteral("Enter / Shift+Enter"),Leditor::tr("Find: next / previous match")),
                       qMakePair(QStringLiteral("Enter / Shift+Enter"),Leditor::tr("Replace: one / all occurrences"))}) {
@@ -391,6 +395,11 @@ void Window::viewingOptions(QMenu *view) {
 
 void Window::editingOptions(QMenu *edit) {
     edit->addSeparator();
+    completion = setting(edit, Leditor::tr("Autocomplete"), "edit/autocomplete", true);
+    connect(completion, &QAction::toggled, this, [this](bool enabled) {
+        for (int i = 0; i < stack->count(); ++i)
+            static_cast<TextArea *>(stack->widget(i))->autocomplete(enabled);
+    });
     pairs = setting(edit, Leditor::tr("Auto-close delimiters"), "edit/pairs", true);
     connect(pairs, &QAction::toggled, this, [this](bool enabled) {
         for (int i = 0; i < stack->count(); ++i) static_cast<TextArea *>(stack->widget(i))->autoPairs = enabled;

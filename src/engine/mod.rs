@@ -5,6 +5,7 @@ mod edits;
 pub(crate) mod files;
 mod fonts;
 mod format;
+mod icons;
 pub(crate) mod messages;
 mod navigation;
 mod ruler;

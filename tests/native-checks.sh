@@ -11,15 +11,16 @@ export QT_QPA_PLATFORM="${QT_QPA_PLATFORM:-offscreen}"
 rustc --edition=2021 --crate-type staticlib --crate-name leditor_engine \
     src/engine/mod.rs -o "$out/libengine.a"
 export XDG_DATA_HOME="$out/data"
-for test in fonts features editor_checks explorer_files find_replace navigation; do
+for test in previews fonts features editor_checks explorer_files find_replace navigation; do
     set -- "tests/$test.cpp" native/syntax.cpp native/fonts.cpp
     case "$test" in
+        previews) set -- "$@" native/pdf_view.cpp ;;
         find_replace) set -- "$@" native/find_bar.cpp ;;
         navigation) set -- "$@" native/navigation.cpp ;;
     esac
     "${CXX:-c++}" -std=c++17 -Wall -Wextra -fPIC "$@" "$out/libengine.a" \
         -I"$inc" -I"$inc/QtCore" -I"$inc/QtGui" -I"$inc/QtWidgets" \
-        -L"$libs" -lqscintilla2_qt6 -lQt6Widgets -lQt6Gui -lQt6Core \
+        -L"$libs" -lqscintilla2_qt6 -lQt6Widgets -lQt6Pdf -lQt6Gui -lQt6Core \
         -ldl -lpthread -o "$out/$test"
     "$out/$test"
     echo "PASS $test"

@@ -17,6 +17,7 @@ pub struct Document {
 pub enum OpenError {
     Io(io::Error),
     InvalidUtf8,
+    Pdf,
     NotRegular,
     TooLarge,
 }
@@ -42,6 +43,14 @@ impl Loaded {
             .take(16_384)
             .read_to_end(&mut bytes)
             .map_err(OpenError::Io)?;
+        // Route even ASCII-only or damaged PDFs away from writable text tabs.
+        if file
+            .extension()
+            .is_some_and(|ext| ext.eq_ignore_ascii_case("pdf"))
+            || bytes.starts_with(b"%PDF-")
+        {
+            return Err(OpenError::Pdf);
+        }
         if crate::file_kind::binary(&path, &bytes) {
             return Err(OpenError::InvalidUtf8);
         }

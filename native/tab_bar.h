@@ -13,6 +13,7 @@ class DocumentBar : public QTabBar {
 public:
     DocumentBar() {
         setObjectName("documentTabs");
+        setIconSize(QSize(17, 17));
         setDrawBase(false);
         setMovable(true);
         setExpanding(false);

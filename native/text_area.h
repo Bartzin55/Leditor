@@ -144,8 +144,8 @@ public:
     }
     void setPercent(int value) {
         zoomPercent = std::clamp(value, 5, 800);
-        if (image) {
-            image->zoom(zoomPercent);
+        if (preview()) {
+            zoomPreview(zoomPercent);
             if (zoomChanged) zoomChanged(zoomPercent);
             return;
         }
@@ -172,28 +172,45 @@ public:
         SendScintilla(SCI_SETINDENTATIONGUIDES, guides ? SC_IV_LOOKBOTH : SC_IV_NONE);
     }
     ImageCanvas *image = nullptr;
-    bool nonText() const { return image || unsupported; }
+    bool preview() const { return bool(zoomPreview); }
+    bool nonText() const { return preview() || unsupported; }
+    void autocomplete(bool enabled) {
+        enabled = enabled && !nonText();
+        if (!enabled && isListActive()) cancelList();
+        setAutoCompletionSource(enabled ? AcsDocument : AcsNone);
+        setAutoCompletionUseSingle(AcusNever);
+        setAutoCompletionThreshold(enabled ? 2 : -1);
+    }
     void showImage(QImage pixels) {
         image = new ImageCanvas(std::move(pixels));
-        image->zoom(zoomPercent);
+        // Both preview types use the same zoom and read-only tab policies.
+        auto *scroll = new QScrollArea(viewport());
+        scroll->setFrameShape(QFrame::NoFrame);
+        scroll->setAlignment(Qt::AlignCenter);
+        scroll->setWidget(image);
+        showPreview(scroll, [this](int pct) { image->zoom(pct); });
+    }
+    void showPreview(QAbstractScrollArea *scroll, std::function<void(int)> zoom) {
+        zoomPreview = std::move(zoom);
+        zoomPreview(zoomPercent);
+        autocomplete(false);
         setReadOnly(true);
         setContextMenuPolicy(Qt::NoContextMenu);
         configure(false, false);
         setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
         setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
-        auto *scroll = new QScrollArea(viewport());
-        scroll->setFrameShape(QFrame::NoFrame);
-        scroll->setAlignment(Qt::AlignCenter);
-        scroll->setWidget(image);
         scroll->viewport()->installEventFilter(this);
-        imageViewport = scroll->viewport();
+        previewViewport = scroll->viewport();
         auto *cover = new QVBoxLayout(viewport());
         cover->setContentsMargins(0,0,0,0);
         cover->addWidget(scroll);
         setFocusProxy(scroll);
     }
     QLabel *unsupported = nullptr;
-    void unsupportedPage(const QString &label) {
+    bool failedPdf = false;
+    void unsupportedPage(const QString &label, bool pdf = false) {
+        failedPdf = pdf;
+        autocomplete(false);
         setReadOnly(true); setFocusPolicy(Qt::NoFocus);
         auto *surface = new QWidget(viewport());
         surface->setObjectName("unsupportedSurface");
@@ -206,6 +223,7 @@ public:
         icon->setPixmap(style()->standardIcon(QStyle::SP_MessageBoxWarning).pixmap(48,48));
         unsupported = new QLabel(label);
         unsupported->setAlignment(Qt::AlignCenter);
+        unsupported->setWordWrap(true);
         layout->addStretch(); layout->addWidget(icon); layout->addWidget(unsupported); layout->addStretch();
         setContextMenuPolicy(Qt::NoContextMenu);
     }
@@ -246,7 +264,7 @@ public:
     void copyText() { SendScintilla(SCI_COPYALLOWLINE); }
 
     void configure(bool numbers, bool wrap) {
-        showNumbers = numbers && !image;
+        showNumbers = numbers && !preview();
         updateMargin();
         setWrapMode(wrap ? WrapWord : WrapNone);
         if (!wrap) { widths.full = true; measureTimer.start(); }
@@ -262,7 +280,7 @@ public:
 
 protected:
     bool eventFilter(QObject *obj, QEvent *ev) override {
-        if (obj == imageViewport && ev->type() == QEvent::Wheel) {
+        if (obj == previewViewport && ev->type() == QEvent::Wheel) {
             auto *wheel = static_cast<QWheelEvent *>(ev);
             if (wheel->modifiers() & Qt::ControlModifier) {
                 wheelEvent(wheel);
@@ -294,6 +312,9 @@ protected:
         } else if (nonText()) {
             event->ignore();
             return;
+        } else if (isListActive() && !(mods & ~Qt::KeypadModifier) &&
+                   (key == Qt::Key_Return || key == Qt::Key_Enter || key == Qt::Key_Tab)) {
+            SendScintilla(SCI_AUTOCCOMPLETE);
         } else if (autoPairs && !(mods & (Qt::ControlModifier | Qt::MetaModifier)) &&
                    event->text().size() == 1 && line_edits::pair(*this, event->text().front())) {
             event->accept();
@@ -328,7 +349,8 @@ protected:
 
 private:
     QString selectedFamily;
-    QWidget *imageViewport = nullptr;
+    std::function<void(int)> zoomPreview;
+    QWidget *previewViewport = nullptr;
     int rulerColumn = 0, rulerFirst = INT_MAX, rulerLast = -1;
     QTimer rulerTimer;
     QElapsedTimer snap;

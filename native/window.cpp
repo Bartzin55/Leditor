@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "window.h"
+#include "pdf_view.h"
+#include "explorer_icons.h"
 #include "file_save.h"
 #include <QCloseEvent>
 #include <QActionGroup>
@@ -246,6 +248,7 @@ void Window::addDocument(QString path, Bytes bytes, int eol) {
     area->ruler(edge->isChecked(), column->value());
     area->visuals(matchBraces->isChecked(), showSpace->isChecked(), guides->isChecked());
     area->autoPairs = pairs->isChecked();
+    area->autocomplete(completion->isChecked());
     const int oldZoom = prefs.value("view/zoom", 0).toInt();
     area->setPercent(prefs.value("view/zoomPercent", 100 + qRound(10000.0 * oldZoom / area->baseSize)).toInt());
     area->zoomChanged = [this, area](int pct) {
@@ -308,6 +311,7 @@ void Window::nameDocument(const QString &path, const QString &alias) {
                                        : QFileInfo(path).fileName();
     if (changed) detectSyntax(text);
     tabs->setTabText(i, QString(text->displayName).replace("&", "&&"));
+    tabs->setTabIcon(i, ExplorerIcons::shared().document(text->defaultTitle ? QString() : text->displayName));
     tabs->setTabToolTip(i, QDir::toNativeSeparators(path));
     activate();
     trackPaths();
@@ -382,13 +386,21 @@ extern "C" MimeFacts ui_mime(Bytes path,Bytes sample,bool extension) {
     name=mime.name().toUtf8();
     return {slice(name),mime.inherits("text/plain"),mime.inherits("application/zip"),mime.isDefault()};
 }
-void ui_binary(Window *w, Bytes path) {
+void ui_binary(Window *w, Bytes path, bool pdf) {
     w->addDocument(string(path),{},0);
-    auto image = ImageCanvas::load(string(path));
-    if (!image.isNull()) {
-        w->text->showImage(std::move(image));
+    if (pdf) {
+        auto *view = new PdfView(w->text->viewport());
+        if (view->load(string(path))) {
+            w->text->showPreview(view, [view](int pct) { view->zoom(pct); });
+        } else {
+            delete view;
+        }
     } else {
-        w->text->unsupportedPage(Leditor::tr("Unsupported File format"));
+        auto image = ImageCanvas::load(string(path));
+        if (!image.isNull()) w->text->showImage(std::move(image));
+    }
+    if (!w->text->preview()) {
+        w->text->unsupportedPage(Window::previewError(pdf), pdf);
         w->tabs->setTabTextColor(w->tabs->currentIndex(),w->warningColor());
     }
     w->activate();

@@ -146,7 +146,7 @@ void Window::restoreLastSession() {
 
 extern "C" bool ui_restore_open(Window *w,Bytes path) { return w->openPath(decodeUtf8(path)); }
 extern "C" void ui_restore_new(Window *w,bool unsupported) {
-    if (unsupported) ui_binary(w,{});
+    if (unsupported) ui_binary(w,{},false);
     else w->invoke(Action::New);
 }
 extern "C" OpenTab ui_restore_snapshot(Window *w) {

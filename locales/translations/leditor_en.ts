@@ -651,5 +651,29 @@
             <source>Closing the terminal will interrupt running processes. Continue?</source>
             <translation>Closing the terminal will interrupt running processes. Continue?</translation>
         </message>
+        <message>
+            <source>Autocomplete</source>
+            <translation>Autocomplete</translation>
+        </message>
+        <message>
+            <source>Select a suggestion</source>
+            <translation>Select a suggestion</translation>
+        </message>
+        <message>
+            <source>Accept a suggestion</source>
+            <translation>Accept a suggestion</translation>
+        </message>
+        <message>
+            <source>Dismiss suggestions</source>
+            <translation>Dismiss suggestions</translation>
+        </message>
+        <message>
+            <source>Copy selected PDF text</source>
+            <translation>Copy selected PDF text</translation>
+        </message>
+        <message>
+            <source>Could not open this PDF. It may be damaged or password protected.</source>
+            <translation>Could not open this PDF. It may be damaged or password protected.</translation>
+        </message>
     </context>
 </TS>

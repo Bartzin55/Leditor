@@ -125,7 +125,7 @@ dependencies = [
 
 [[package]]
 name = "leditor"
-version = "0.11.0-alpha"
+version = "0.12.0-alpha"
 dependencies = [
  "alacritty_terminal",
  "windows-sys 0.59.0",

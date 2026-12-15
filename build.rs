@@ -45,6 +45,7 @@ fn main() {
     archive.arg("crs").arg(out.join("libleditor_ui.a"));
     for source in [
         "window",
+        "pdf_view",
         "menus",
         "terminal",
         "fonts",
@@ -77,6 +78,7 @@ fn main() {
     for lib in [
         "qscintilla2_qt6",
         "Qt6Widgets",
+        "Qt6Pdf",
         "Qt6Gui",
         "Qt6Core",
         "stdc++",

@@ -18,6 +18,10 @@
 struct Window : QMainWindow {
     Window(void *state, Dispatch dispatch, Language &language);
     bool invoke(Action action);
+    static QString previewError(bool pdf) {
+        return pdf ? Leditor::tr("Could not open this PDF. It may be damaged or password protected.")
+                   : Leditor::tr("Unsupported File format");
+    }
     void activate();
     void updateFooter();
     void prepareManualSave();
@@ -98,7 +102,7 @@ private:
     QToolButton *plus;
     QAction *undo, *redo, *cut, *copy, *paste, *wrap, *numbers, *spaces;
     QSpinBox *width, *zoomBox;
-    QAction *automatic, *restore, *matchBraces, *showSpace, *guides, *pairs, *trim;
+    QAction *automatic, *restore, *matchBraces, *showSpace, *guides, *pairs, *trim, *completion;
     Folders *folders;
     QWidget *panel;
     QLabel *explorerTitle;

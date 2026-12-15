@@ -651,5 +651,29 @@
             <source>Closing the terminal will interrupt running processes. Continue?</source>
             <translation>Cerrar la terminal interrumpirá los procesos en ejecución. ¿Continuar?</translation>
         </message>
+        <message>
+            <source>Autocomplete</source>
+            <translation>Autocompletar</translation>
+        </message>
+        <message>
+            <source>Select a suggestion</source>
+            <translation>Seleccionar una sugerencia</translation>
+        </message>
+        <message>
+            <source>Accept a suggestion</source>
+            <translation>Aceptar una sugerencia</translation>
+        </message>
+        <message>
+            <source>Dismiss suggestions</source>
+            <translation>Cerrar sugerencias</translation>
+        </message>
+        <message>
+            <source>Copy selected PDF text</source>
+            <translation>Copiar el texto seleccionado del PDF</translation>
+        </message>
+        <message>
+            <source>Could not open this PDF. It may be damaged or password protected.</source>
+            <translation>No se pudo abrir este PDF. El archivo podría estar dañado o protegido con contraseña.</translation>
+        </message>
     </context>
 </TS>

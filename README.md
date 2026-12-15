@@ -1,9 +1,12 @@
-# Leditor 0.11.0-alpha
+# Leditor 0.12.0-alpha
 
 **A lightweight, offline text editor for Linux and Windows.**
 
 Open a file or an entire folder, jump straight to the line you need, and keep several documents open without losing your place. Leditor gives you a clean workspace for notes, configuration files, source code, and everyday UTF-8 text editing.
 
+- **Complete words as you type.** After two characters, QScintilla suggests words from the current document. Move through the list with the arrow keys, press `Enter` or `Tab` to accept, or `Esc` to dismiss. **Edit → Autocomplete** is on by default and remembers your choice.
+- **Read PDFs beside your notes.** Open a PDF from **File** or the explorer. Scroll through pages, drag to select text, and press `Ctrl+C` to copy. Use the same zoom controls as for images. Each PDF opens read-only, with only the zoom level in the footer.
+- **Spot a file at a glance.** Tabs and the explorer share the same icons. Folders change appearance when expanded. Untitled tabs use the text icon, and [the extension list](assets/icons/extensions.txt) defines which files use the source code icon.
 - **Run commands where you work.** Press `Ctrl+J` to bring up a shell in your project folder. Keep a build running in one tab, use another for Git, and hide the whole panel when you need more space.
 - **Read code in color.** Leditor recognizes source files by name or extension. Choose a different language for any tab in **View → Syntax Highlighting**. Switch off **Detect language** to open new documents as plain text.
 - **Preview images alongside your work.** Open a PNG or JPEG from **File** or the explorer. The read-only preview gives the whole tab to the image. Use the View menu, `Ctrl++`, `Ctrl+-`, `Ctrl+=`, or `Ctrl` and the mouse wheel to zoom.
@@ -14,6 +17,8 @@ Open a file or an entire folder, jump straight to the line you need, and keep se
 - **Edit with fewer keystrokes.** Use bracket matching, automatic delimiter pairing, and commands to change case, sort selected text, or trim trailing whitespace on save.
 
 Leditor runs offline and preserves existing UTF-8 byte order marks and line endings, including mixed line endings within the same file.
+
+The PDF viewer uses [Qt PDF](https://doc.qt.io/qt-6/qtpdf-index.html) and its PDFium engine. Text selection requires an existing text layer. Image-only scans can be viewed and zoomed. Password-protected files cannot be unlocked in Leditor.
 
 ## Integrated terminal
 
@@ -65,14 +70,14 @@ Extract the ZIP archive and open a terminal in the directory containing `Cargo.t
 cargo run
 ```
 
-Cargo builds the Rust controller and the C++17 bridge to Qt 6 and QScintilla 2. Use Rust 1.85 or newer. The first build downloads the locked terminal dependencies. To prepare for offline builds, run `cargo fetch --locked` once while online, then use `cargo run --locked --offline`. Use QScintilla 2.14.1 for Qt 6 or a compatible release. The Qt and QScintilla shared libraries and the Qt platform plugin must be installed on the machine running the editor. Include Qt’s JPEG image plugin (`imageformats/qjpeg.dll` on Windows or `imageformats/libqjpeg.so` on Linux) when distributing the application.
+Cargo builds the Rust controller and the C++17 bridge to Qt 6, Qt PDF and QScintilla 2. Use Rust 1.85 or newer. The first build downloads the locked terminal dependencies. To prepare for offline builds, run `cargo fetch --locked` once while online, then use `cargo run --locked --offline`. Use QScintilla 2.14.1 for Qt 6 or a compatible release. The Qt libraries (including `Qt6Pdf.dll` on Windows or `libQt6Pdf.so.6` on Linux), the QScintilla shared library and the Qt platform plugin must be installed on the machine running the editor. Include Qt’s JPEG image plugin (`imageformats/qjpeg.dll` on Windows or `imageformats/libqjpeg.so` on Linux) when distributing the application.
 
 ### Arch Linux
 
 With Rust and Cargo installed, install the native dependencies:
 
 ```sh
-sudo pacman -S --needed gcc binutils qt6-base qscintilla-qt6
+sudo pacman -S --needed gcc binutils qt6-base qt6-webengine qscintilla-qt6
 ```
 
 If you need to install the Rust toolchain through `pacman`, use the `rust` package. For native Wayland support, also install `qt6-wayland`. Run `cargo run` from your graphical session.
@@ -80,7 +85,7 @@ If you need to install the Rust toolchain through `pacman`, use the `rust` packa
 ### Debian 13
 
 ```sh
-sudo apt install cargo rustc g++ binutils qt6-base-dev qmake6 libqscintilla2-qt6-dev
+sudo apt install cargo rustc g++ binutils qt6-base-dev qt6-pdf-dev qmake6 libqscintilla2-qt6-dev
 cargo run
 ```
 
@@ -89,7 +94,7 @@ cargo run
 Use Windows 10 version 1809 or newer with ConPTY support. Open the **MSYS2 UCRT64** terminal and make sure your MSYS2 packages are up to date. Install Rust, the C++ compiler, and the Qt libraries from the same environment:
 
 ```sh
-pacman -S --needed mingw-w64-ucrt-x86_64-rust mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-qt6-base mingw-w64-ucrt-x86_64-qscintilla-qt6
+pacman -S --needed mingw-w64-ucrt-x86_64-rust mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-qt6-base mingw-w64-ucrt-x86_64-qt6-pdf mingw-w64-ucrt-x86_64-qscintilla-qt6
 ```
 
 In that terminal, go to the extracted project directory and run `cargo run`. UCRT64 puts the required tools and DLLs on the search path. To build an optimized executable, run `cargo build --release`. The resulting `target/release/leditor.exe` depends on the DLLs from that environment.
@@ -98,7 +103,7 @@ The build uses `qmake6 -query` to locate Qt headers and libraries. For a custom 
 
 ## Tests
 
-Run `cargo test --locked --offline` after fetching dependencies. The Linux tests include a local PTY, job detection, resizing and text selection. On Linux, run `sh tests/native-checks.sh` from the project root to exercise the Qt and QScintilla integration offscreen, including font loading, syntax colors in the minimap, indentation, the ruler, and image previews.
+Run `cargo test --locked --offline` after fetching dependencies. The Linux tests include a local PTY, job detection, resizing and text selection. On Linux, run `sh tests/native-checks.sh` from the project root to exercise the Qt and QScintilla integration offscreen, including font loading, syntax colors in the minimap, indentation, the ruler, autocomplete, embedded icons, image previews, PDF zoom and text copying.
 
 ## License
 

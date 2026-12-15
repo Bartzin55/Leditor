@@ -54,6 +54,7 @@ void Window::reconcile(const QString &oldPath,const QString &replacement) {
         if (!area->path.isEmpty()) detectSyntax(area);
         const int tab=tabs->indexOfPage(area);
         tabs->setTabText(tab,QString(area->displayName).replace("&","&&"));
+        tabs->setTabIcon(tab, ExplorerIcons::shared().document(area->displayName));
         tabs->setTabToolTip(tab,QDir::toNativeSeparators(area->path));
     }
     folders->reconcileRoots(from,to);

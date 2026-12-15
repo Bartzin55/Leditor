@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.12.0-alpha — 2026-12-15
+
+- **Autocompletar** usa o QScintilla para sugerir palavras do documento ativo a partir de dois caracteres. A opção fica em Editar e permanece salva entre sessões. Use as setas para selecionar, `Tab` ou `Enter` para aceitar e `Esc` para dispensar a lista.
+- **Visualizador de PDF** integrado via Qt PDF e PDFium. Abre arquivos em abas de leitura pelo menu Arquivo ou pelo explorador. Permite rolagem, zoom de 5% a 800%, seleção com o mouse e cópia com `Ctrl+C` quando há uma camada de texto. Oculta a numeração e o minimapa e mantém apenas o zoom no rodapé.
+- PDFs danificados ou protegidos por senha exibem uma mensagem na aba. A visualização não modifica o arquivo original.
+- **Ícones de arquivos** compartilhados pelas abas e pelo explorador. Os 11 PNGs e a lista de extensões de código-fonte ficam incorporados ao executável. Abertura e fechamento de pastas usam ícones próprios.
+- Atualização da janela Sobre, da lista de atalhos, das traduções em inglês, português brasileiro e espanhol e das instruções para compilar com Qt PDF no Linux e no Windows.
+- Novos testes de classificação de extensões, ícones, sugestões e leitura de PDFs.
+
 ## 0.11.0-alpha — 2026-12-14
 
 - Terminal integrado com abas independentes, painel redimensionável, histórico, cores ANSI e ícones Unicode. Cada aba inicia o shell interativo na pasta ativa do explorador ou na pasta pessoal.
